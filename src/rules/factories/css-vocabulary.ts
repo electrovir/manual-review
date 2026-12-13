@@ -1,0 +1,150 @@
+/**
+ * The names a trivial CSS value may use. Anything outside these lists keeps the change in the
+ * review diff.
+ *
+ * @category Internal
+ */
+export type CssVocabulary = {
+    /**
+     * Functions a value may call. Anything else (`url`, `attr`, `env`, `image-set`) reaches outside
+     * the stylesheet.
+     */
+    safeValueFunctions: ReadonlyArray<string>;
+    /**
+     * Bare words a value may use. A value made of measurements, functions, or interpolations needs
+     * nothing from this list, but a plain word does, so a typo or an invented keyword stays in the
+     * review diff. Color names are deliberately absent: a color is a design decision.
+     */
+    knownKeywords: ReadonlyArray<string>;
+};
+
+/**
+ * The standard CSS functions and keywords the CSS rule vouches for before a repo adds its own.
+ *
+ * @category Internal
+ */
+export const defaultCssVocabulary: CssVocabulary = {
+    safeValueFunctions: [
+        'calc',
+        'clamp',
+        'min',
+        'max',
+        'minmax',
+        'repeat',
+        'fit-content',
+        'var',
+        'rgb',
+        'rgba',
+        'hsl',
+        'hsla',
+        'color-mix',
+        'linear-gradient',
+        'radial-gradient',
+        'translate',
+        'translateX',
+        'translateY',
+        'translateZ',
+        'scale',
+        'rotate',
+        'blur',
+        'brightness',
+        'cubic-bezier',
+        'steps',
+    ],
+    knownKeywords: [
+        'all',
+        'anywhere',
+        'auto',
+        'auto-fill',
+        'auto-fit',
+        'baseline',
+        'block',
+        'bold',
+        'bolder',
+        'border-box',
+        'both',
+        'bottom',
+        'break-all',
+        'break-word',
+        'capitalize',
+        'center',
+        'clip',
+        'column',
+        'column-reverse',
+        'contain',
+        'content-box',
+        'contents',
+        'cover',
+        'currentColor',
+        'dashed',
+        'default',
+        'dotted',
+        'ease',
+        'ease-in',
+        'ease-in-out',
+        'ease-out',
+        'ellipsis',
+        'end',
+        'fixed',
+        'flex',
+        'flex-end',
+        'flex-start',
+        'forwards',
+        'grab',
+        'grabbing',
+        'grid',
+        'hidden',
+        'infinite',
+        'inherit',
+        'initial',
+        'inline',
+        'inline-block',
+        'inline-flex',
+        'inline-grid',
+        'italic',
+        'justify',
+        'keep-all',
+        'left',
+        'lighter',
+        'linear',
+        'lowercase',
+        'max-content',
+        'middle',
+        'min-content',
+        'no-repeat',
+        'none',
+        'normal',
+        'not-allowed',
+        'nowrap',
+        'pointer',
+        'pre',
+        'pre-line',
+        'pre-wrap',
+        'relative',
+        'revert',
+        'right',
+        'row',
+        'row-reverse',
+        'scroll',
+        'solid',
+        'space-around',
+        'space-between',
+        'space-evenly',
+        'start',
+        'static',
+        'sticky',
+        'stretch',
+        'stroke',
+        'tabular-nums',
+        'text',
+        'to',
+        'top',
+        'transparent',
+        'underline',
+        'unset',
+        'uppercase',
+        'visible',
+        'wrap',
+        'wrap-reverse',
+    ],
+};

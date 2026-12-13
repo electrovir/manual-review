@@ -1,0 +1,155 @@
+import {check} from '@augment-vir/assert';
+import {filterMap} from '@augment-vir/common';
+import {
+    NoteSeverity,
+    NoteType,
+    mealCourses,
+    mealCourseConfigs,
+    ovenModePhrases,
+    bakeStagePattern,
+    createSeasonalNotes,
+    createNoLeftoverNotes,
+    createSubstituteNotes,
+    createSentenceNotes,
+    createNewSeasonNotes,
+    formatDegrees,
+    listStepEntries,
+    parseDegrees,
+    degreeLimitPattern,
+    degreeRangePattern,
+    readCourseTraits,
+    RecipeSection,
+    OvenMode,
+    type RecipeCardResult,
+    type RecipeCardInput,
+    type LocatedSectionEntry,
+    type RecipeReport,
+    type CardNote,
+} from './recipe-helpers.js';
+
+export function buildRecipeCard({
+    batches,
+    servedOn,
+    cook,
+    skippedIngredients,
+}: Readonly<RecipeCardInput>): RecipeCardResult {
+    const allStepEntries = batches.flatMap((batch, visitIndex) => {
+        return listStepEntries({
+            batch,
+            visitIndex,
+        });
+    });
+    const courseTraits = readCourseTraits(allStepEntries);
+    const pantryEntries = allStepEntries.filter((entry) => entry.entry.tags?.includes('staple'));
+    const isPantryMissing = pantryEntries.some((entry) => entry.list === RecipeSection.Optional);
+    const cardWideRemarks = allStepEntries.flatMap((entry) => entry.entry.remarks || []);
+    const newSeasons = allStepEntries.filter((entry) => entry.entry.seasonInfo?.startsOn);
+
+    const notes: CardNote[] = [
+        ...(isPantryMissing
+            ? [
+                  {
+                      type: NoteType.PantryMissing,
+                      severity: NoteSeverity.Warning,
+                      message:
+                          'The card says the flour is not stocked; check what else can be used for the dough.',
+                      evidencePaths: pantryEntries.map((entry) => entry.path),
+                      dates: null,
+                  },
+              ]
+            : []),
+        ...createNoLeftoverNotes(allStepEntries),
+        ...createSeasonalNotes({
+            courseTraits,
+            entries: allStepEntries,
+        }),
+        // REVIEW NOTE: createStagedBakeNotes was moved here from its top-level declaration and is now an arrow called in place at its use, with its parameters dropped and what its one call passed written in their place (allStepEntries for entries). The rest of the diff inlines it here.
+        /**
+         * Baking whose remark sets the minutes by temperature, which an oven mode cannot hold, stated as
+         * a Bake note per meal course and oven mode. The mode keeps the row's own minutes.
+         */
+        ...(() => {
+            const sentences = mealCourses.flatMap((course) => {
+                return filterMap(
+                    allStepEntries,
+                    (entry) => {
+                        const stages =
+                            entry.list === RecipeSection.Baking &&
+                            courseTraits[course].stepPaths.includes(entry.path)
+                                // REVIEW NOTE: describeBakeStages was moved here from its top-level declaration and is now an arrow passed at its use. The rest of the diff inlines it here.
+                                /**
+                                 * The stages of a recipe remark that sets the bake by temperature, each phrased as `20 minutes at
+                                 * 180 degrees or hotter`.
+                                 *
+                                 * @returns No stages unless the remark states at least two and the temperature of every one is
+                                 *   read, so a remark that is not staged by temperature, or one read only in part, adds no note.
+                                 */
+                                ? (entry.entry.remarks || []).flatMap((remark: string) => {
+                                    const stageStarts = [...remark.matchAll(bakeStagePattern)];
+                                    const stages = stageStarts.map((stageStart, index) => {
+                                        const minutes = stageStart[1];
+                                        /**
+                                         * The temperature sits in the stage's own clause. Later sentences and clauses of the
+                                         * remark hold unrelated numbers, such as a resting time, that the degree patterns would
+                                         * otherwise read as the stage's temperature.
+                                         */
+                                        const [clause = ''] = remark
+                                            .slice(stageStart.index + stageStart[0].length, stageStarts[index + 1]?.index)
+                                            .split(/\. |;/);
+                                        const span = clause.match(degreeRangePattern);
+                                        const limit = clause.match(degreeLimitPattern);
+                                        const spanFrom = parseDegrees(span?.[1]);
+                                        const spanTo = parseDegrees(span?.[2]);
+                                        const limitDegrees = parseDegrees(limit?.[1]);
+                                        const heat =
+                                            spanFrom == undefined || spanTo == undefined
+                                                ? limitDegrees != undefined && limit?.[2]
+                                                    ? `${formatDegrees(limitDegrees)} or ${limit[2].toLowerCase()}`
+                                                    : undefined
+                                                : `${formatDegrees(spanFrom)} to ${formatDegrees(spanTo)}`;
+
+                                        return heat && `${minutes} minutes at ${heat}`;
+                                    });
+
+                                    return stages.length > 1 && stages.every(check.isString) ? stages : [];
+                                })
+                                : [];
+                        if (!stages.length) {
+                            return undefined;
+                        }
+                        const mode = entry.entry.oven?.mode;
+
+                        return {
+                            path: entry.path,
+                            message: [
+                                mealCourseConfigs[course].label,
+                                ' ',
+                                check.isEnumValue(mode, OvenMode) ? ovenModePhrases[mode] : '',
+                                `baking depends on the temperature: ${stages.join(', ')}.`,
+                            ].join(''),
+                        };
+                    },
+                    check.isDefined,
+                );
+            });
+
+            return createSentenceNotes({
+                sentences,
+                type: NoteType.BakeNote,
+            });
+        })(),
+        ...createSubstituteNotes({
+            courseTraits,
+            entries: allStepEntries,
+            cardWideRemarks,
+        }),
+        ...createNewSeasonNotes(newSeasons),
+    ];
+
+    return {
+        notes,
+        servedOn,
+        cook,
+        skippedIngredients,
+    };
+}

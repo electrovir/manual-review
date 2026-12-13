@@ -1,0 +1,28 @@
+import {createWholeFileRule} from '../factories/create-whole-file-rule.js';
+import {type RuleSet} from '../rule-shapes.js';
+import {fileRenamesRule} from './file-renames.js';
+import {whitespaceOnlyRule} from './whitespace-only.js';
+import {widespreadLinesRule} from './widespread-lines.js';
+
+/**
+ * Rules for any language: test files, file renames, lines repeated across many files, and
+ * whitespace-only changes. The default when a repo config sets no `ruleSets`.
+ *
+ * @category Util
+ */
+export const defaultGenericRules: RuleSet = {
+    name: 'generic',
+    rules: [
+        createWholeFileRule({
+            name: 'generic/test-files',
+            commitMessage: 'Commit all tests',
+            pathspecs: [
+                '*.test.*',
+                '*.spec.*',
+            ],
+        }),
+        fileRenamesRule,
+        widespreadLinesRule,
+        whitespaceOnlyRule,
+    ],
+};
