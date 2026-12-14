@@ -16,9 +16,13 @@ export const defaultGenericRules: RuleSet = {
         createWholeFileRule({
             name: 'generic/test-files',
             commitMessage: 'Commit all tests',
+            /**
+             * Glob magic keeps `*` inside one path segment, so a test's output folder (Playwright's
+             * `<file>.test.ts-screenshots/`) stays up for review.
+             */
             pathspecs: [
-                '*.test.*',
-                '*.spec.*',
+                ':(glob)**/*.test.*',
+                ':(glob)**/*.spec.*',
             ],
         }),
         fileRenamesRule,

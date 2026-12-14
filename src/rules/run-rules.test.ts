@@ -74,6 +74,7 @@ describe(runRules.name, () => {
                 'src/app.ts': 'export const app = 2;\n',
                 'src/app.test.ts': 'app test 2\n',
                 'src/new.spec.ts': 'new spec\n',
+                'src/app.test.ts-screenshots/shot.png': 'a\0b',
             });
 
             const result = await runRules({
@@ -111,6 +112,7 @@ describe(runRules.name, () => {
                     ],
                     status: [
                         ' M src/app.ts',
+                        '?? src/app.test.ts-screenshots/shot.png',
                     ],
                     trailer: 'true',
                 },
