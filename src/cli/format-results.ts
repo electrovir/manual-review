@@ -140,7 +140,9 @@ export function formatSubmission(submission: Readonly<ReviewSubmission>) {
         ...(comments.length
             ? comments.flatMap((comment) => {
                   return [
-                      `${comment.origin.path}:${comment.origin.line}`,
+                      comment.origin.line == undefined
+                          ? comment.origin.path
+                          : `${comment.origin.path}:${comment.origin.line}`,
                       ...indent(comment.body.split('\n')),
                   ];
               })

@@ -17,8 +17,11 @@ import {isOnlyReflow} from './reflow.js';
  */
 export type ReviewMessage = MarkerBlock & {
     path: string;
-    /** 1-based line of the head's file the message is about: the line after the comment block. */
-    anchorLine: number;
+    /**
+     * 1-based line of the head's file the message is about: the line after the comment block.
+     * `undefined` for a comment on the whole file.
+     */
+    anchorLine: number | undefined;
 };
 
 /**
@@ -265,10 +268,47 @@ export function collectMessages({
  */
 export type ExtraComment = {
     path: string;
-    /** 1-based line of the working tree's file, the line the reviewer saw the comment on. */
-    line: number;
+    /**
+     * 1-based line of the working tree's file, the line the reviewer saw the comment on. Omit it
+     * for a comment on the whole file.
+     */
+    line?: number | undefined;
     body: string;
 };
+
+function findHeadLine({
+    git,
+    reviewedHeadSha,
+    changes,
+    path,
+    line,
+}: Readonly<{
+    git: RepoGit;
+    reviewedHeadSha: string;
+    changes: ReturnType<typeof readLineChanges>;
+    path: string;
+    line: number;
+}>) {
+    const fileChanges = changes.get(path);
+    const addedAbove = [...(fileChanges?.addedLines.keys() || [])].filter(
+        (addedLine) => addedLine < line,
+    ).length;
+    const shiftedLine = (fileChanges?.removedRefLines || [])
+        .toSorted((first, second) => first - second)
+        .reduce(
+            (headLine, removedLine) => (removedLine <= headLine ? headLine + 1 : headLine),
+            line - addedAbove,
+        );
+    const headLines = readHeadLines({
+        git,
+        reviewedHeadSha,
+        path,
+    });
+    return Math.max(
+        1,
+        Math.min(fileChanges?.addedLines.get(line) ?? shiftedLine, countLines(headLines) || 1),
+    );
+}
 
 /**
  * Review messages for comments kept outside the code, each anchored on the line of
@@ -294,33 +334,24 @@ export function mapExtraComments({
         ref: reviewedHeadSha,
     });
     return extraComments.map((comment) => {
-        const fileChanges = changes.get(comment.path);
-        const addedAbove = [...(fileChanges?.addedLines.keys() ?? [])].filter(
-            (line) => line < comment.line,
-        ).length;
-        const shiftedLine = (fileChanges?.removedRefLines ?? [])
-            .toSorted((first, second) => first - second)
-            .reduce(
-                (headLine, removedLine) => (removedLine <= headLine ? headLine + 1 : headLine),
-                comment.line - addedAbove,
-            );
-        const headLines = readHeadLines({
-            git,
-            reviewedHeadSha,
-            path: comment.path,
-        });
         return {
             path: comment.path,
-            anchorLine: Math.max(
-                1,
-                Math.min(
-                    fileChanges?.addedLines.get(comment.line) ?? shiftedLine,
-                    countLines(headLines) || 1,
-                ),
-            ),
-            startLine: comment.line,
+            anchorLine:
+                comment.line == undefined
+                    ? undefined
+                    : findHeadLine({
+                          git,
+                          reviewedHeadSha,
+                          changes,
+                          path: comment.path,
+                          line: comment.line,
+                      }),
+            startLine: comment.line ?? 1,
             codeBefore: '',
-            /** No marker lines, so posting deletes nothing from the working tree for it. */
+            /**
+             * No marker lines, so posting deletes nothing from the working tree for it, and
+             * `startLine` is never read.
+             */
             lines: [],
             body: comment.body.trim(),
         };

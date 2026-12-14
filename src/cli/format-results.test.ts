@@ -204,7 +204,7 @@ describe(formatSubmission.name, () => {
                             ...comment,
                             origin: {
                                 path: 'src/other.ts',
-                                line: 9,
+                                line: undefined,
                             },
                             body: 'general',
                         },
@@ -220,7 +220,7 @@ describe(formatSubmission.name, () => {
                 'src/thing.ts:2',
                 '    rename this',
                 '    please',
-                'src/other.ts:9',
+                'src/other.ts',
                 '    general',
             ].join('\n'),
         );

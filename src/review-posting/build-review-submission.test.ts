@@ -290,6 +290,12 @@ describe(buildReviewSubmission.name, () => {
                 verdict: ReviewVerdict.Comment,
                 body: undefined,
                 markerTriggers,
+                extraComments: [
+                    {
+                        path: 'src/thing.ts',
+                        body: 'split this file',
+                    },
+                ],
             });
 
             assert.deepEquals(
@@ -297,12 +303,14 @@ describe(buildReviewSubmission.name, () => {
                     submission.isHeadMoved,
                     submission.unreadCommits.length,
                     submission.comments.map((comment) => comment.line),
+                    submission.issueComments.map((comment) => comment.body),
                     submission.postedHeadSha === pushedSha,
                 ],
                 [
                     true,
                     1,
                     [7],
+                    ['`src/thing.ts`:\n\nsplit this file'],
                     true,
                 ],
             );
@@ -561,6 +569,69 @@ describe(buildReviewSubmission.name, () => {
                 [
                     [
                         '`src/thing.ts` line 5:\n\nrename this',
+                        CommentAnchorKind.IssueComment,
+                    ],
+                ],
+            ],
+        );
+    });
+
+    it('posts a whole-file extra comment on the file, or as a conversation comment without support', async () => {
+        const extraComments = [
+            {
+                path: 'src/thing.ts',
+                body: 'split this file',
+            },
+            {
+                path: 'src/untouched.ts',
+                body: 'unrelated',
+            },
+        ];
+        const withSupport = await build({
+            typeMarkers: '',
+            extraComments,
+            capabilities: [ForgeCapability.FileReviewComments],
+        });
+        const withoutSupport = await build({
+            typeMarkers: '',
+            extraComments,
+        });
+
+        assert.deepEquals(
+            [
+                withSupport.comments.map((comment) => {
+                    return [
+                        comment.path,
+                        comment.line,
+                        comment.body,
+                        comment.anchorKind,
+                    ];
+                }),
+                withoutSupport.issueComments.map((comment) => {
+                    return [
+                        comment.body,
+                        comment.anchorKind,
+                    ];
+                }),
+            ],
+            [
+                [
+                    [
+                        'src/thing.ts',
+                        undefined,
+                        'split this file',
+                        CommentAnchorKind.WholeFile,
+                    ],
+                    [
+                        'src/thing.ts',
+                        undefined,
+                        '`src/untouched.ts`:\n\nunrelated',
+                        CommentAnchorKind.OtherFile,
+                    ],
+                ],
+                [
+                    [
+                        '`src/thing.ts`:\n\nsplit this file',
                         CommentAnchorKind.IssueComment,
                     ],
                 ],

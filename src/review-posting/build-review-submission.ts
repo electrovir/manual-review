@@ -175,13 +175,15 @@ export async function buildReviewSubmission({
                   return {
                       ...message,
                       anchorLine:
-                          remapLine({
-                              git,
-                              fromSha: reviewedHeadSha,
-                              toSha: postedHeadSha,
-                              path: message.path,
-                              line: message.anchorLine,
-                          }) ?? message.anchorLine,
+                          message.anchorLine == undefined
+                              ? undefined
+                              : (remapLine({
+                                    git,
+                                    fromSha: reviewedHeadSha,
+                                    toSha: postedHeadSha,
+                                    path: message.path,
+                                    line: message.anchorLine,
+                                }) ?? message.anchorLine),
                   };
               })
             : messages,

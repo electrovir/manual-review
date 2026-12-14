@@ -33,10 +33,13 @@ export type AnchoredComment = {
     line: number | undefined;
     body: string;
     anchorKind: CommentAnchorKind;
-    /** The file and line the reviewer typed the message at. */
+    /**
+     * The file and line the reviewer typed the message at. `line` is `undefined` for the whole
+     * file.
+     */
     origin: {
         path: string;
-        line: number;
+        line: number | undefined;
     };
 };
 
@@ -108,18 +111,27 @@ function postedBody({
     line: number | undefined;
     anchorKind: CommentAnchorKind;
 }>) {
-    return path === comment.origin.path && anchorKind !== CommentAnchorKind.IssueComment
-        ? line === comment.origin.line
-            ? comment.body
-            : `Line ${comment.origin.line}:\n\n${comment.body}`
-        : `\`${comment.origin.path}\` line ${comment.origin.line}:\n\n${comment.body}`;
+    const isOnOriginFile =
+        path === comment.origin.path && anchorKind !== CommentAnchorKind.IssueComment;
+    if (isOnOriginFile && line === comment.origin.line) {
+        return comment.body;
+    }
+    const originFile = `\`${comment.origin.path}\``;
+    const prefix =
+        comment.origin.line == undefined
+            ? originFile
+            : isOnOriginFile
+              ? `Line ${comment.origin.line}`
+              : `${originFile} line ${comment.origin.line}`;
+    return `${prefix}:\n\n${comment.body}`;
 }
 
 /**
  * Places each message where the forge accepts a comment, since a forge rejects a review comment on
  * a line outside the pull request's diff:
  *
- * - A file the forge has no line diff for gets a whole-file comment.
+ * - A file the forge has no line diff for, or a message about a whole file, gets a whole-file
+ *   comment.
  * - A line outside the diff moves to the nearest changed line of its file.
  * - A file the pull request doesn't touch gets a whole-file comment on the first changed file, or
  *   else the top line of the first file with a line diff. The top is the one spot a reader takes as
@@ -196,7 +208,7 @@ export function anchorMessages({
         }
         const changedFile = changedFiles.find((file) => file.path === message.path);
 
-        if (changedFile && !changedFile.hasLineDiff) {
+        if (changedFile && (!changedFile.hasLineDiff || message.anchorLine == undefined)) {
             return canCommentOnFiles
                 ? place({
                       path: message.path,
@@ -206,7 +218,10 @@ export function anchorMessages({
                 : asIssueComment();
         }
 
-        const nearestLine = nearestDiffLine(ranges.get(message.path) ?? [], message.anchorLine);
+        const nearestLine =
+            message.anchorLine == undefined
+                ? undefined
+                : nearestDiffLine(ranges.get(message.path) || [], message.anchorLine);
         if (nearestLine != undefined) {
             return place({
                 path: message.path,
