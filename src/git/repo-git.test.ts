@@ -2,7 +2,7 @@ import {assert} from '@augment-vir/assert';
 import {wait} from '@augment-vir/common';
 import {describe, it} from '@augment-vir/test';
 import {spawn} from 'node:child_process';
-import {chmodSync, existsSync} from 'node:fs';
+import {chmodSync, existsSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {RepoGit} from './repo-git.js';
@@ -131,6 +131,50 @@ describe(RepoGit.name, () => {
                 ],
             );
         } finally {
+            repo.cleanup();
+        }
+    });
+
+    it('reads the git dir files of a linked worktree, whose git paths are absolute', () => {
+        const repo = createTestRepo();
+        const worktreeDir = mkdtempSync(join(tmpdir(), 'manual-review-worktree-'));
+        try {
+            repo.write({
+                'a.txt': 'a\n',
+            });
+            repo.commitAll('first');
+            repo.git.run([
+                'worktree',
+                'add',
+                '--quiet',
+                '-b',
+                'other',
+                worktreeDir,
+            ]);
+            const worktree = new RepoGit(worktreeDir);
+            const headPath = worktree
+                .run([
+                    'rev-parse',
+                    '--git-path',
+                    'HEAD',
+                ])
+                .trim();
+
+            assert.deepEquals(
+                [
+                    worktree.fileExists(headPath),
+                    worktree.readFile(headPath),
+                ],
+                [
+                    true,
+                    'ref: refs/heads/other\n',
+                ],
+            );
+        } finally {
+            rmSync(worktreeDir, {
+                recursive: true,
+                force: true,
+            });
             repo.cleanup();
         }
     });

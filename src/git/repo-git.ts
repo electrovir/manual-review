@@ -2,7 +2,7 @@ import {convertByteSize, extractErrorMessage, type AnyByteSize} from '@augment-v
 import {convertDuration, type AnyDuration} from 'date-vir';
 import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {dirname, join} from 'node:path';
+import {dirname, resolve} from 'node:path';
 import {checkWrapValidShape, defineShape} from 'object-shape-tester';
 
 const maxGitOutputSize = {
@@ -23,7 +23,7 @@ function readStderr(error: unknown) {
 
 /**
  * Git and file access for one repo checkout, run synchronously with argument arrays and no shell.
- * Every path it takes is relative to `repoDir`, the same as the paths git prints.
+ * Every path it takes is relative to `repoDir` or absolute, the same as the paths git prints.
  *
  * @category Internal
  */
@@ -138,9 +138,9 @@ export class RepoGit {
         ]).trim();
     }
 
-    /** The absolute path of a repo-relative path. */
+    /** The absolute path of a repo-relative path. An absolute path is returned as it is. */
     public resolvePath(path: string) {
-        return join(this.repoDir, path);
+        return resolve(this.repoDir, path);
     }
 
     /** The working-tree file's contents, or `undefined` when it doesn't exist. */

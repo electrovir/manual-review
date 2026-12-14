@@ -70,7 +70,10 @@ function remoteRef(branch: string) {
     return `refs/remotes/origin/${branch}`;
 }
 
-/** A path inside the git dir, relative to the repo root the way {@link RepoGit} takes paths. */
+/**
+ * A path inside the git dir, as git prints it: absolute in a linked worktree, relative to the repo
+ * root otherwise. {@link RepoGit} takes both.
+ */
 function gitPath(git: RepoGit, path: string) {
     return git
         .run([
