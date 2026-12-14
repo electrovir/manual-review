@@ -205,6 +205,92 @@ describe(runRules.name, () => {
         }
     });
 
+    it('keeps unowned files committed when the rules leave none of the owned files to review', async () => {
+        const {repo, reviewBase} = createRepoWithBase();
+        try {
+            repo.write({
+                'src/app.test.ts': 'app test 2\n',
+                'README.md': 'readme 2\n',
+            });
+
+            const result = await runRules({
+                ...baseParams,
+                git: repo.git,
+                reviewBase,
+                ruleSets: [
+                    defaultGenericRules,
+                ],
+                ownedFiles: [
+                    'src/app.test.ts',
+                ],
+            });
+
+            assert.deepEquals(
+                {
+                    ruleNames: result.ruleCommits.map((ruleCommit) => ruleCommit.ruleName),
+                    isFullStageUndone: result.isFullStageUndone,
+                    log: repo.log(),
+                    status: repo.statusShort(),
+                },
+                {
+                    ruleNames: [
+                        'core/unowned-files',
+                    ],
+                    isFullStageUndone: true,
+                    log: [
+                        'Commit files owned by others',
+                        'base',
+                    ],
+                    status: [
+                        ' M src/app.test.ts',
+                    ],
+                },
+            );
+        } finally {
+            repo.cleanup();
+        }
+    });
+
+    it('undoes every commit when none of the changes are in the owned files', async () => {
+        const {repo, reviewBase} = createRepoWithBase();
+        try {
+            repo.write({
+                'README.md': 'readme 2\n',
+            });
+
+            const result = await runRules({
+                ...baseParams,
+                git: repo.git,
+                reviewBase,
+                ruleSets: [],
+                ownedFiles: [
+                    'src/app.ts',
+                ],
+            });
+
+            assert.deepEquals(
+                {
+                    result,
+                    head: repo.git.headSha(),
+                    status: repo.statusShort(),
+                },
+                {
+                    result: {
+                        ruleCommits: [],
+                        isFullStageUndone: true,
+                        ruleNotes: [],
+                    },
+                    head: reviewBase,
+                    status: [
+                        ' M README.md',
+                    ],
+                },
+            );
+        } finally {
+            repo.cleanup();
+        }
+    });
+
     it('commits files the reviewer does not own first', async () => {
         const {repo, reviewBase} = createRepoWithBase();
         try {

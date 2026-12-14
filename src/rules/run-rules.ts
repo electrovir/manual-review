@@ -48,11 +48,15 @@ export type RuleNotes = {
  * @category Internal
  */
 export type RunRulesResult = {
-    /** Only rules that committed something, in the order they first did. */
+    /**
+     * Only rules that committed something, in the order they first did. When `isFullStageUndone`,
+     * only `core/unowned-files` can be here.
+     */
     ruleCommits: RuleCommits[];
     /**
-     * The rules committed every change, so the run reset back to where it started and handed the
-     * whole diff back for review.
+     * The rules committed every change, so the run undid its commits and handed the diff back for
+     * review. A code owner gets back only the files they own, unless none of the changes are in
+     * them, which hands back the whole diff.
      */
     isFullStageUndone: boolean;
     /** Only rules that left a note, in the order they ran. Empty when `isFullStageUndone`. */
@@ -258,6 +262,54 @@ function toCoreCommitLog({
         : [];
 }
 
+function commitUnownedFilesStep({
+    git,
+    ownedFiles,
+}: Readonly<{git: RepoGit; ownedFiles: ReadonlyArray<string> | undefined}>) {
+    return ownedFiles
+        ? toCoreCommitLog({
+              ruleName: 'core/unowned-files',
+              commitSha: commitUnownedFiles({
+                  git,
+                  ownedFiles,
+              }),
+          })
+        : [];
+}
+
+/**
+ * Undoes every commit the run made, then commits the files outside `ownedFiles` again, so a code
+ * owner gets back only their own files. When none of the changes are in their files, that commit is
+ * undone too and the whole diff is handed back.
+ *
+ * @returns The commits left standing.
+ */
+function undoFullStage({
+    git,
+    startSha,
+    ownedFiles,
+}: Readonly<{
+    git: RepoGit;
+    startSha: string;
+    ownedFiles: ReadonlyArray<string> | undefined;
+}>) {
+    const resetArgs = [
+        'reset',
+        '--quiet',
+        startSha,
+    ];
+    git.run(resetArgs);
+    const ownerCommits = commitUnownedFilesStep({
+        git,
+        ownedFiles,
+    });
+    if (ownerCommits.length && !git.hasUncommittedChanges()) {
+        git.run(resetArgs);
+        return [];
+    }
+    return ownerCommits;
+}
+
 /**
  * Keeps only the last pass's notes: nothing commits in it, so every rule's notes there describe
  * what is left for review. Recursive, so its return type can't be inferred.
@@ -271,15 +323,10 @@ async function runPassesUntilStable({
     state: RunRulesState;
     passCount: number;
 }>): Promise<ScheduledRulesRun> {
-    const ownerCommits = state.ownedFiles
-        ? toCoreCommitLog({
-              ruleName: 'core/unowned-files',
-              commitSha: commitUnownedFiles({
-                  git: state.context.git,
-                  ownedFiles: state.ownedFiles,
-              }),
-          })
-        : [];
+    const ownerCommits = commitUnownedFilesStep({
+        git: state.context.git,
+        ownedFiles: state.ownedFiles,
+    });
     const passRun = await runScheduledRules({
         scheduledRules: passRules,
         state,
@@ -331,7 +378,7 @@ function groupCommitsByRule(commitLog: CommitLog) {
  * doesn't need to read. Passes of the `WholeFiles`, `PartialFiles`, and `Cleanup` rules repeat
  * until one commits nothing, then the `Final` rules run once, then brand-new files are committed
  * empty. When `ownedFiles` is given, every pass starts by committing the files outside it. When the
- * rules leave nothing to review, every commit this run made is undone.
+ * rules leave nothing to review, their commits are undone.
  *
  * @category Internal
  * @throws ManualReviewError when the index isn't empty at the start, a rule throws or leaves
@@ -351,8 +398,8 @@ export async function runRules({
     alwaysReview: ReadonlyArray<string>;
     enabledOptInRules: ReadonlyArray<string>;
     /**
-     * The reviewer's code-owned files, or `undefined` to show every file. When the rules commit
-     * every change, the fallback that undoes the run shows every file regardless.
+     * The reviewer's code-owned files, or `undefined` to show every file. When none of the changes
+     * are in these files, every file is shown regardless.
      */
     ownedFiles: ReadonlyArray<string> | undefined;
 }>): Promise<RunRulesResult> {
@@ -410,16 +457,17 @@ export async function runRules({
     ];
 
     const isFullStageUndone = commitLog.length > 0 && !git.hasUncommittedChanges();
-    if (isFullStageUndone) {
-        git.run([
-            'reset',
-            '--quiet',
-            startSha,
-        ]);
-    }
 
     return {
-        ruleCommits: isFullStageUndone ? [] : groupCommitsByRule(commitLog),
+        ruleCommits: groupCommitsByRule(
+            isFullStageUndone
+                ? undoFullStage({
+                      git,
+                      startSha,
+                      ownedFiles,
+                  })
+                : commitLog,
+        ),
         isFullStageUndone,
         ruleNotes: isFullStageUndone
             ? []

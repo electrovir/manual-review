@@ -38,6 +38,13 @@ function createStartResult(overrides: Readonly<PartialDeep<StartReviewResult>> =
     } satisfies PartialDeep<StartReviewResult> as unknown as StartReviewResult;
 }
 
+const oneHiddenFile = {
+    ownedFiles: [
+        'src/app.test.ts',
+    ],
+    hiddenFileCount: 1,
+};
+
 const reviewingLine = 'Reviewing #7 https://forge.example.test/pull/7 on review__feature.';
 
 describe(formatStartResult.name, () => {
@@ -152,6 +159,51 @@ describe(formatStartResult.name, () => {
                 success: [
                     reviewingLine,
                     'Every change was mechanical, so the staging was undone and the whole diff is unstaged.',
+                ].join('\n'),
+                warnings: [],
+            },
+        );
+    });
+
+    it('says an undone full stage kept the files owned by others hidden', () => {
+        assert.deepEquals(
+            formatStartResult(
+                createStartResult({
+                    isFullStageUndone: true,
+                    ruleCommits: [
+                        {
+                            ruleName: 'core/unowned-files',
+                            commitShas: [
+                                'abc123',
+                            ],
+                        },
+                    ],
+                    codeOwnership: oneHiddenFile,
+                }),
+            ),
+            {
+                success: [
+                    reviewingLine,
+                    'Every change in the files you own was mechanical, so their staging was undone and they are fully unstaged.',
+                    "Hid 1 file(s) you don't own. Pass --all-files to see them.",
+                ].join('\n'),
+                warnings: [],
+            },
+        );
+    });
+
+    it('does not say files were hidden when an undone full stage kept no commit', () => {
+        assert.deepEquals(
+            formatStartResult(
+                createStartResult({
+                    isFullStageUndone: true,
+                    codeOwnership: oneHiddenFile,
+                }),
+            ),
+            {
+                success: [
+                    reviewingLine,
+                    'Nothing was left to review in the files you own, so the staging was undone and the whole diff is unstaged.',
                 ].join('\n'),
                 warnings: [],
             },

@@ -1,10 +1,10 @@
+import {type SelectFrom} from '@augment-vir/common';
 import {type MarkerLocation} from '../markers/unposted-markers.js';
 import {type findCheckedOutReviewState} from '../review-actions/find-checked-out-review-state.js';
 import {type readReviewProgress} from '../review-actions/review-progress.js';
 import {type StartReviewResult} from '../review-actions/start-review.js';
 import {type submitReview} from '../review-actions/submit-review.js';
 import {type ReviewSubmission} from '../review-posting/build-review-submission.js';
-import {type RuleCommits} from '../rules/run-rules.js';
 
 function indent(lines: ReadonlyArray<string>) {
     return lines.map((line) => `    ${line}`);
@@ -14,25 +14,43 @@ function formatMarkers(markers: ReadonlyArray<Readonly<MarkerLocation>>) {
     return markers.map((marker) => `${marker.path}:${marker.line}`);
 }
 
-function formatRuleCommits({
-    ruleCommits,
-    isFullStageUndone,
-}: Readonly<{ruleCommits: ReadonlyArray<Readonly<RuleCommits>>; isFullStageUndone: boolean}>) {
-    if (isFullStageUndone) {
-        return [
-            'Every change was mechanical, so the staging was undone and the whole diff is unstaged.',
-        ];
+type RulesRun = SelectFrom<
+    StartReviewResult,
+    {
+        ruleCommits: true;
+        isFullStageUndone: true;
+        codeOwnership: true;
     }
-    return ruleCommits.length
-        ? [
-              'Committed away:',
-              ...indent(
-                  ruleCommits.map(
-                      (ruleCommit) => `${ruleCommit.ruleName} (${ruleCommit.commitShas.length})`,
+>;
+
+/** An undone full stage keeps only the commit of files owned by others, when it keeps any. */
+function isWholeDiffUnstaged({ruleCommits, isFullStageUndone}: Readonly<RulesRun>) {
+    return isFullStageUndone && !ruleCommits.length;
+}
+
+function formatRuleCommits(rulesRun: Readonly<RulesRun>) {
+    if (isWholeDiffUnstaged(rulesRun)) {
+        return [
+            rulesRun.codeOwnership
+                ? 'Nothing was left to review in the files you own, so the staging was undone and the whole diff is unstaged.'
+                : 'Every change was mechanical, so the staging was undone and the whole diff is unstaged.',
+        ];
+    } else if (rulesRun.isFullStageUndone) {
+        return [
+            'Every change in the files you own was mechanical, so their staging was undone and they are fully unstaged.',
+        ];
+    } else {
+        return rulesRun.ruleCommits.length
+            ? [
+                  'Committed away:',
+                  ...indent(
+                      rulesRun.ruleCommits.map((ruleCommit) => {
+                          return `${ruleCommit.ruleName} (${ruleCommit.commitShas.length})`;
+                      }),
                   ),
-              ),
-          ]
-        : ['No rule committed anything.'];
+              ]
+            : ['No rule committed anything.'];
+    }
 }
 
 /**
@@ -82,7 +100,7 @@ export function formatStartResult(result: Readonly<StartReviewResult>): CliOutpu
                   }),
               ]
             : []),
-        ...(result.codeOwnership?.hiddenFileCount
+        ...(result.codeOwnership?.hiddenFileCount && !isWholeDiffUnstaged(result)
             ? [
                   `Hid ${result.codeOwnership.hiddenFileCount} file(s) you don't own. Pass --all-files to see them.`,
               ]
