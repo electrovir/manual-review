@@ -94,7 +94,10 @@ export async function buildReviewSubmission({
     git: RepoGit;
     forge: GitForge;
     pullRequest: Readonly<
-        SelectFrom<PullRequest, {number: true; headRef: true; baseBranch: true; headSha: true}>
+        SelectFrom<
+            PullRequest,
+            {number: true; headRef: true; baseBranch: true; headSha: true; baseSha: true}
+        >
     >;
     reviewedHeadSha: string;
     verdict: ReviewVerdict;

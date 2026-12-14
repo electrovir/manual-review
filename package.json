@@ -1,6 +1,6 @@
 {
     "name": "manual-review",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Hand-review a pull request locally: commit away the changes you do not need to read, then post the comments you type into the code as a review.",
     "keywords": [],
     "homepage": "https://github.com/electrovir/manual-review",

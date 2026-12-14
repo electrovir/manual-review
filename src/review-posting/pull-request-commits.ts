@@ -24,11 +24,12 @@ function fetchSha({
 }
 
 /**
- * Fetches the pull request's head and base and returns the commits to post against.
+ * The pull request's head and base commits to post against, fetching each only when the forge's
+ * commit for it isn't available locally.
  *
- * Right after a push the forge can still report the previous head while the fetch already has the
- * new one. A forge only accepts a review's commit when it knows the pull request carries it, so the
- * forge's own head wins whenever that commit is available locally.
+ * Right after a push the forge can still report the previous head while a fetch would already get
+ * the new one. A forge only accepts a review's commit when it knows the pull request carries it, so
+ * the forge's own head wins whenever that commit is available locally.
  *
  * @category Internal
  */
@@ -38,25 +39,27 @@ export function fetchPullRequestCommits({
 }: Readonly<{
     git: RepoGit;
     pullRequest: Readonly<
-        SelectFrom<PullRequest, {headRef: true; baseBranch: true; headSha: true}>
+        SelectFrom<PullRequest, {headRef: true; baseBranch: true; headSha: true; baseSha: true}>
     >;
 }>) {
-    const fetchedHeadSha = fetchSha({
-        git,
-        ref: pullRequest.headRef,
-    });
-    const baseSha = fetchSha({
-        git,
-        ref: pullRequest.baseBranch,
-    });
+    /** Each fetch is a round trip to the forge's git server. */
+    function findLocalCommit(sha: string | undefined) {
+        return sha && git.objectExists(`${sha}^{commit}`) ? sha : undefined;
+    }
 
     return {
-        baseSha,
+        baseSha:
+            findLocalCommit(pullRequest.baseSha) ||
+            fetchSha({
+                git,
+                ref: pullRequest.baseBranch,
+            }),
         postedHeadSha:
-            fetchedHeadSha === pullRequest.headSha ||
-            !git.objectExists(`${pullRequest.headSha}^{commit}`)
-                ? fetchedHeadSha
-                : pullRequest.headSha,
+            findLocalCommit(pullRequest.headSha) ||
+            fetchSha({
+                git,
+                ref: pullRequest.headRef,
+            }),
     };
 }
 
