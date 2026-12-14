@@ -1,7 +1,7 @@
 import {getEnumValues} from '@augment-vir/common';
 import {RepoGit} from '../git/repo-git.js';
 import {readReviewNote, removeReviewNote, ReviewNote} from '../review-branch/review-notes.js';
-import {getMainCheckoutDir, removeReviewCopy} from '../review-copies/review-copies.js';
+import {getCommonGitDir, removeReviewCopy} from '../review-copies/review-copies.js';
 import {createReviewStateReporter, ReviewStatus} from '../review-state/review-state.js';
 import {type ManualReviewForgeSession} from '../session/load-session.js';
 import {requireCheckedOutReview, type CheckedOutReview} from './find-checked-out-review.js';
@@ -91,7 +91,7 @@ export async function abortReview({
 
     if (review.copyPath) {
         removeReviewCopy({
-            git: new RepoGit(getMainCheckoutDir(review.git)),
+            git: new RepoGit(getCommonGitDir(review.git)),
             copy: {
                 path: review.copyPath,
                 branch: review.reviewBranch,

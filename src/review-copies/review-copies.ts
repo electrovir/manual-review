@@ -116,27 +116,20 @@ export async function findReviewCopyPath(copyGit: RepoGit) {
 }
 
 /**
- * The repo's main checkout, the same from every linked worktree, copies included. For a bare repo,
- * which has no main checkout, the bare repo's own folder, where git commands still run.
+ * The repo's common git dir, the same from every linked worktree, copies included. Worktree
+ * commands run from it for normal, bare, and bare-with-a-worktree-config layouts alike, whereas the
+ * main checkout's folder can't be derived from it reliably.
  *
  * @category Internal
  */
-export function getMainCheckoutDir(git: RepoGit) {
-    const commonDir = git
+export function getCommonGitDir(git: RepoGit) {
+    return git
         .run([
             'rev-parse',
             '--path-format=absolute',
             '--git-common-dir',
         ])
         .trim();
-    return new RepoGit(commonDir)
-        .run([
-            'rev-parse',
-            '--is-bare-repository',
-        ])
-        .trim() === 'true'
-        ? commonDir
-        : dirname(commonDir);
 }
 
 function listWorktrees(git: RepoGit) {

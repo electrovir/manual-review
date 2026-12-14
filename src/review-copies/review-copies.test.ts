@@ -10,7 +10,7 @@ import {RepoGit} from '../git/repo-git.js';
 import {createFakeSshConfig, createTestRepo, withGitConfig} from '../git/test-repo.mock.js';
 import {
     ensurePullRequestCopy,
-    getMainCheckoutDir,
+    getCommonGitDir,
     listReviewCopies,
     openPullRequestRepo,
     readReviewCopyPrUrl,
@@ -344,8 +344,8 @@ describe(listReviewCopies.name, () => {
     });
 });
 
-describe(getMainCheckoutDir.name, () => {
-    it("finds the main checkout from a copy, and a bare repo's own folder", async () => {
+describe(getCommonGitDir.name, () => {
+    it("finds the repo's git dir from a copy, and from a worktree of a bare repo whose worktree config overrides core.bare", async () => {
         const {repo, reviewCopiesDir, cleanup} = createRepoWithCopiesDir();
         const barePath = join(reviewCopiesDir, 'bare.git');
         try {
@@ -371,13 +371,25 @@ describe(getMainCheckoutDir.name, () => {
                 'HEAD',
             ]);
 
+            new RepoGit(barePath).run([
+                'config',
+                'extensions.worktreeConfig',
+                'true',
+            ]);
+            new RepoGit(barePath).run([
+                'config',
+                '--worktree',
+                'core.bare',
+                'false',
+            ]);
+
             assert.deepEquals(
                 {
-                    fromCopy: getMainCheckoutDir(new RepoGit(copyPath)),
-                    fromBareWorktree: getMainCheckoutDir(new RepoGit(bareWorktreePath)),
+                    fromCopy: getCommonGitDir(new RepoGit(copyPath)),
+                    fromBareWorktree: getCommonGitDir(new RepoGit(bareWorktreePath)),
                 },
                 {
-                    fromCopy: realpathSync(repo.dir),
+                    fromCopy: realpathSync(join(repo.dir, '.git')),
                     fromBareWorktree: barePath,
                 },
             );

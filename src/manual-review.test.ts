@@ -13,7 +13,7 @@ import {
     createReviewSession,
     pointOriginAtForge,
 } from './review-actions/review-session.mock.js';
-import {getMainCheckoutDir} from './review-copies/review-copies.js';
+import {getCommonGitDir} from './review-copies/review-copies.js';
 
 function createManualReview() {
     const review = createReviewSession();
@@ -105,7 +105,7 @@ describe(ManualReview.name, () => {
             assert.deepEquals(
                 {
                     copyBranch: new RepoGit(started.copyPath).currentBranch(),
-                    copyOf: getMainCheckoutDir(new RepoGit(started.copyPath)),
+                    copyOf: getCommonGitDir(new RepoGit(started.copyPath)),
                     workBranch: review.work.git.currentBranch(),
                 },
                 {
@@ -116,6 +116,7 @@ describe(ManualReview.name, () => {
                             review.forge.repo.owner,
                             review.forge.repo.name,
                             'clone',
+                            '.git',
                         ),
                     ),
                     workBranch: 'review',
