@@ -1,6 +1,11 @@
 // cspell:words msgnum unmatch
 
-import {awaitedBlockingMap, getObjectTypedEntries, removeDuplicates} from '@augment-vir/common';
+import {
+    awaitedBlockingMap,
+    getObjectTypedEntries,
+    removeDuplicates,
+    type SelectFrom,
+} from '@augment-vir/common';
 import {mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -102,7 +107,7 @@ function discardWorkingTree(git: RepoGit) {
 function clearWorkingTree({
     git,
     isWorkingTreeDisposable,
-}: Readonly<Pick<SetupReviewBranchParams, 'git' | 'isWorkingTreeDisposable'>>) {
+}: Readonly<SelectFrom<SetupReviewBranchParams, {git: true; isWorkingTreeDisposable: true}>>) {
     if (!git.hasUncommittedChanges()) {
         return undefined;
     } else if (isWorkingTreeDisposable) {
@@ -436,7 +441,12 @@ async function refreshReviewBranch({
     headBranch,
     baseBranch,
     reviewBranch,
-}: Readonly<Pick<SetupReviewBranchParams, 'git' | 'headBranch' | 'baseBranch' | 'reviewBranch'>>) {
+}: Readonly<
+    SelectFrom<
+        SetupReviewBranchParams,
+        {git: true; headBranch: true; baseBranch: true; reviewBranch: true}
+    >
+>) {
     const headRef = remoteRef(headBranch);
     const oldBase = mergeBase(git, [
         remoteRef(baseBranch),

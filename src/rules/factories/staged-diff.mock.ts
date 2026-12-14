@@ -1,3 +1,4 @@
+import {type SelectFrom} from '@augment-vir/common';
 import {type TestRepo} from '../../git/test-repo.mock.js';
 
 /**
@@ -23,7 +24,7 @@ export function toChangedLines(diff: string) {
  *
  * @category Internal
  */
-export function readStagedDiff(repo: Pick<TestRepo, 'git'>) {
+export function readStagedDiff(repo: SelectFrom<TestRepo, {git: true}>) {
     const diffArgs = [
         'diff',
         '-U0',

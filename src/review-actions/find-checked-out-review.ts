@@ -1,3 +1,4 @@
+import {type SelectFrom} from '@augment-vir/common';
 import {ManualReviewError, ManualReviewErrorReason} from '../errors/manual-review.error.js';
 import {RepoGit} from '../git/repo-git.js';
 import {
@@ -17,7 +18,7 @@ export async function findCheckedOutReview({
     git,
     config,
     reviewerName,
-}: Readonly<Pick<ManualReviewForgeSession, 'git' | 'config' | 'reviewerName'>>) {
+}: Readonly<SelectFrom<ManualReviewForgeSession, {git: true; config: true; reviewerName: true}>>) {
     const branchName = git.currentBranch();
     if (!branchName) {
         return undefined;
@@ -73,7 +74,9 @@ export type CheckedOutReview = NonNullable<Awaited<ReturnType<typeof findChecked
  * @throws ManualReviewError with {@link ManualReviewErrorReason.NotReviewBranch}.
  */
 export async function requireCheckedOutReview(
-    session: Readonly<Pick<ManualReviewForgeSession, 'git' | 'config' | 'reviewerName'>>,
+    session: Readonly<
+        SelectFrom<ManualReviewForgeSession, {git: true; config: true; reviewerName: true}>
+    >,
 ) {
     const review = await findCheckedOutReview(session);
     if (!review) {

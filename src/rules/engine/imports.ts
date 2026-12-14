@@ -1,5 +1,5 @@
 import {assertWrap} from '@augment-vir/assert';
-import {escapeStringForRegExp} from '@augment-vir/common';
+import {escapeStringForRegExp, type SelectFrom} from '@augment-vir/common';
 import {getRemovedLineIndexes, type FileState} from '../../git/file-state.js';
 import {getLineIndexes, isWordMentioned} from './declarations.js';
 
@@ -93,7 +93,7 @@ export function relatedImportLines({
     added,
     removed,
 }: Readonly<{
-    state: Readonly<Pick<FileState, 'oldLines' | 'newLines'>>;
+    state: Readonly<SelectFrom<FileState, {oldLines: true; newLines: true}>>;
     names: ReadonlyArray<string>;
     /** Indexes into `newLines`. */
     added: ReadonlySet<number>;
@@ -134,7 +134,7 @@ export function relatedImportLines({
  * @category Internal
  */
 export function getOrphanedImportLines(
-    state: Readonly<Pick<FileState, 'oldLines' | 'hunks'>>,
+    state: Readonly<SelectFrom<FileState, {oldLines: true; hunks: true}>>,
     dropRemoved: ReadonlySet<number>,
 ): number[] {
     const removed = getRemovedLineIndexes(state);

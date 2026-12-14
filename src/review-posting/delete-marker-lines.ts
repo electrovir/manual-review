@@ -1,5 +1,5 @@
 // cspell:word cacheinfo
-import {removeDuplicates} from '@augment-vir/common';
+import {removeDuplicates, type SelectFrom} from '@augment-vir/common';
 import {findIndexEntry} from '../git/file-state.js';
 import {type RepoGit} from '../git/repo-git.js';
 import {type ReviewMessage} from './collect-messages.js';
@@ -25,7 +25,9 @@ export type MarkerLineEdit = {
  */
 export function createMarkerLineEdits(
     messages: ReadonlyArray<
-        Readonly<Pick<ReviewMessage, 'path' | 'startLine' | 'codeBefore' | 'lines'>>
+        Readonly<
+            SelectFrom<ReviewMessage, {path: true; startLine: true; codeBefore: true; lines: true}>
+        >
     >,
 ) {
     return messages.flatMap((message) => {

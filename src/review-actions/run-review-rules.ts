@@ -1,3 +1,4 @@
+import {type SelectFrom} from '@augment-vir/common';
 import {type PullRequest} from 'forge-adapter';
 import {findOwnedFiles} from '../code-owners/find-owned-files.js';
 import {listFilesChangedBetween} from '../git/list-files-changed-between.js';
@@ -18,7 +19,7 @@ export async function findCodeOwnership({
     reviewBase,
     reviewedHead,
 }: Readonly<{
-    session: Readonly<Pick<ManualReviewForgeSession, 'config' | 'reviewerName'>>;
+    session: Readonly<SelectFrom<ManualReviewForgeSession, {config: true; reviewerName: true}>>;
     git: RepoGit;
     pullRequest: Readonly<PullRequest>;
     reviewBase: string;
@@ -58,7 +59,7 @@ export async function runSessionRules({
     reviewBase,
     ownedFiles,
 }: Readonly<{
-    session: Readonly<Pick<ManualReviewSession, 'config'>>;
+    session: Readonly<SelectFrom<ManualReviewSession, {config: true}>>;
     git: RepoGit;
     reviewBase: string;
     ownedFiles: ReadonlyArray<string> | undefined;

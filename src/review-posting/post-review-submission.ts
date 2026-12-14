@@ -1,5 +1,5 @@
-import {awaitedForEach, selectFrom, wrapInTry} from '@augment-vir/common';
-import {type GitForge, type Review, type ReviewComment, ReviewState} from 'forge-adapter';
+import {awaitedForEach, selectFrom, wrapInTry, type SelectFrom} from '@augment-vir/common';
+import {ReviewState, type GitForge, type Review, type ReviewComment} from 'forge-adapter';
 import {type AnchoredComment} from './anchor-messages.js';
 import {type ReviewSubmission} from './build-review-submission.js';
 
@@ -59,8 +59,8 @@ function isSameComment({
     comment,
     other,
 }: Readonly<{
-    comment: Readonly<Pick<ReviewComment, 'path' | 'line' | 'body'>>;
-    other: Readonly<Pick<ReviewComment, 'path' | 'line' | 'body'>>;
+    comment: Readonly<SelectFrom<ReviewComment, {path: true; line: true; body: true}>>;
+    other: Readonly<SelectFrom<ReviewComment, {path: true; line: true; body: true}>>;
 }>) {
     return (
         comment.path === other.path && comment.line === other.line && comment.body === other.body
@@ -183,7 +183,7 @@ export async function postReviewSubmission({
 }: Readonly<{
     forge: GitForge;
     submission: Readonly<ReviewSubmission>;
-}>): Promise<Pick<Review, 'id' | 'url'>> {
+}>): Promise<SelectFrom<Review, {id: true; url: true}>> {
     const review = submission.pendingReview
         ? await finishPendingReview({
               forge,

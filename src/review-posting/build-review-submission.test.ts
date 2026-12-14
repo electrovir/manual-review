@@ -64,7 +64,7 @@ async function build({
         setUpForge?.(forge, repos.headSha);
         repos.work.write({
             'src/thing.ts':
-                workingThing ?? thingHead.replace('const changed', `${typeMarkers}const changed`),
+                workingThing || thingHead.replace('const changed', `${typeMarkers}const changed`),
         });
         return await buildReviewSubmission({
             git: repos.work.git,

@@ -2,6 +2,7 @@ import {
     getObjectTypedEntries,
     getObjectTypedKeys,
     type PartialWithUndefined,
+    type SelectFrom,
 } from '@augment-vir/common';
 import {changedFileShape, PullRequestState} from 'forge-adapter';
 import {mkdtempSync, rmSync} from 'node:fs';
@@ -105,7 +106,7 @@ export function createReviewSession({
 export function checkOutReviewBranch({
     work,
     baseSha,
-}: Readonly<{work: Readonly<Pick<TestRepo, 'git'>>; baseSha: string}>) {
+}: Readonly<{work: Readonly<SelectFrom<TestRepo, {git: true}>>; baseSha: string}>) {
     work.git.run([
         'checkout',
         '--quiet',
@@ -127,8 +128,8 @@ export function pointOriginAtForge({
     work,
     forge,
 }: Readonly<{
-    work: Readonly<Pick<TestRepo, 'git'>>;
-    forge: Readonly<Pick<FakeForge, 'host' | 'repo'>>;
+    work: Readonly<SelectFrom<TestRepo, {git: true}>>;
+    forge: Readonly<SelectFrom<FakeForge, {host: true; repo: true}>>;
 }>) {
     const sshConfig = createFakeSshConfig({
         repoDir: work.git

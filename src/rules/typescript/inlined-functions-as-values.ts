@@ -1066,7 +1066,7 @@ function buildArrowAtUse({
                     from: firstBody,
                     to: bodyClose,
                     name: token,
-                }) ?? [
+                }) || [
                     [
                         0,
                         0,

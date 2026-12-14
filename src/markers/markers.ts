@@ -124,7 +124,7 @@ export function readMarkerBlocks({
 }>): MarkerBlock[] {
     const sortedLines = addedLines.toSorted((first, second) => first - second);
     function textAt(lineNumber: number) {
-        return content[lineNumber - 1] ?? '';
+        return content[lineNumber - 1] || '';
     }
 
     return sortedLines.reduce<MarkerBlock[]>((blocks, startLine, index) => {

@@ -1,5 +1,5 @@
 import {assertWrap} from '@augment-vir/assert';
-import {createArray, removeDuplicates} from '@augment-vir/common';
+import {createArray, removeDuplicates, type SelectFrom} from '@augment-vir/common';
 import {
     getAddedLineIndexes,
     getRemovedLineIndexes,
@@ -1503,7 +1503,9 @@ function findChangedDeclarations(states: ReadonlyArray<FileState>) {
 export function stageMovedDeclarations({
     git,
     excludePathspecs,
-}: Readonly<Pick<RuleContext, 'git' | 'excludePathspecs'>>): MovedDeclarationsResult {
+}: Readonly<
+    SelectFrom<RuleContext, {git: true; excludePathspecs: true}>
+>): MovedDeclarationsResult {
     const states = listChangedFiles({
         git,
         excludePathspecs,

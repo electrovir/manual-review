@@ -1,4 +1,4 @@
-import {extractErrorMessage} from '@augment-vir/common';
+import {extractErrorMessage, type SelectFrom} from '@augment-vir/common';
 import {ReviewState, type GitForge} from 'forge-adapter';
 import {isSameUser} from '../forge/is-same-user.js';
 
@@ -30,7 +30,7 @@ export async function findPreviousChangeRequests({
     pullRequestNumber,
     reviewerName,
 }: Readonly<{
-    forge: Readonly<Pick<GitForge, 'listReviews'>>;
+    forge: Readonly<SelectFrom<GitForge, {listReviews: true}>>;
     pullRequestNumber: number;
     reviewerName: string;
 }>): Promise<PreviousChangeRequests> {

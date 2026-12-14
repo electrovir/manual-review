@@ -125,13 +125,14 @@ export const packageBumpsRule: Rule = {
                           dropRemoved: new Set(bumps.map(({before}) => before.index)),
                       })
                     : undefined;
-                return target
-                    ? stageRebuiltFile({
-                          git,
-                          state,
-                          target,
-                      })
-                    : false;
+                return (
+                    target &&
+                    stageRebuiltFile({
+                        git,
+                        state,
+                        target,
+                    })
+                );
             })
             .some(Boolean);
         if (!isBumpStaged) {

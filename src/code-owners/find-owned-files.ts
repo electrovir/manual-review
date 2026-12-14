@@ -1,4 +1,9 @@
-import {extractErrorMessage, getObjectTypedEntries, removeDuplicates} from '@augment-vir/common';
+import {
+    extractErrorMessage,
+    getObjectTypedEntries,
+    removeDuplicates,
+    type SelectFrom,
+} from '@augment-vir/common';
 import {parseInsertedCodeOwnerFiles} from '@review-vir/common';
 import {type ChangedFile, type PullRequest} from 'forge-adapter';
 import {assertWrapValidShape} from 'object-shape-tester';
@@ -15,7 +20,9 @@ async function loadCodeOwnerFiles({
     loadCodeOwners: LoadCodeOwners | undefined;
     repoDir: string;
     pullRequest: Readonly<PullRequest>;
-    changedFiles: ReadonlyArray<Readonly<Pick<ChangedFile, 'path' | 'previousPath'>>>;
+    changedFiles: ReadonlyArray<
+        Readonly<SelectFrom<ChangedFile, {path: true; previousPath: true}>>
+    >;
 }>) {
     if (!loadCodeOwners) {
         return parseInsertedCodeOwnerFiles(pullRequest.body) || {};
@@ -55,7 +62,9 @@ export async function findOwnedFiles({
     loadCodeOwners: LoadCodeOwners | undefined;
     repoDir: string;
     pullRequest: Readonly<PullRequest>;
-    changedFiles: ReadonlyArray<Readonly<Pick<ChangedFile, 'path' | 'previousPath'>>>;
+    changedFiles: ReadonlyArray<
+        Readonly<SelectFrom<ChangedFile, {path: true; previousPath: true}>>
+    >;
     reviewerName: string;
 }>) {
     const ownerEntry = getObjectTypedEntries(

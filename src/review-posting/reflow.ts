@@ -44,7 +44,7 @@ export function isOnlyReflow({
         return false;
     }
     const codeOnly = content.map((text, index) => {
-        return markerLines.has(index + 1) ? (matcher.matchMarker(text)?.codeBefore ?? '') : text;
+        return markerLines.has(index + 1) ? matcher.matchMarker(text)?.codeBefore || '' : text;
     });
     return normalizeFormatting(codeOnly) === normalizeFormatting(headContent);
 }

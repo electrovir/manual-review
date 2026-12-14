@@ -1127,7 +1127,7 @@ export function createTools({
                 'HEAD:src/tools.ts',
             ]).split('\n');
             assert.matches(
-                note ?? '',
+                note || '',
                 /^\/\/ REVIEW NOTE: .*Body moved unchanged from createTools, which now forwards to it\.$/,
             );
             assert.strictEquals(

@@ -1,9 +1,9 @@
-import {check} from '@augment-vir/assert';
 import {convertByteSize, extractErrorMessage, type AnyByteSize} from '@augment-vir/common';
 import {convertDuration, type AnyDuration} from 'date-vir';
 import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
+import {checkWrapValidShape, defineShape} from 'object-shape-tester';
 
 const maxGitOutputSize = {
     megabytes: 256,
@@ -13,10 +13,12 @@ function sleepSync(milliseconds: number) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
 }
 
+const stderrErrorShape = defineShape({
+    stderr: '',
+});
+
 function readStderr(error: unknown) {
-    return check.isObject(error) && 'stderr' in error && check.isString(error.stderr)
-        ? error.stderr
-        : '';
+    return checkWrapValidShape(error, stderrErrorShape)?.stderr || '';
 }
 
 /**

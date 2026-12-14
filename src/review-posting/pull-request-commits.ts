@@ -1,3 +1,4 @@
+import {type SelectFrom} from '@augment-vir/common';
 import {type PullRequest} from 'forge-adapter';
 import {type RepoGit} from '../git/repo-git.js';
 
@@ -36,7 +37,9 @@ export function fetchPullRequestCommits({
     pullRequest,
 }: Readonly<{
     git: RepoGit;
-    pullRequest: Readonly<Pick<PullRequest, 'headRef' | 'baseBranch' | 'headSha'>>;
+    pullRequest: Readonly<
+        SelectFrom<PullRequest, {headRef: true; baseBranch: true; headSha: true}>
+    >;
 }>) {
     const fetchedHeadSha = fetchSha({
         git,

@@ -126,19 +126,19 @@ export function resolveRepoConfig(rawRepoConfig: unknown): ResolvedRepoConfig {
         config: rawRepoConfig,
         layer: ConfigLayer.Repo,
     });
-    const ruleSets = repoConfig.ruleSets ?? [
+    const ruleSets = repoConfig.ruleSets || [
         defaultGenericRules,
     ];
     assertUniqueRuleNames(ruleSets);
 
     return {
-        forge: repoConfig.forge ?? undefined,
-        loadCodeOwners: repoConfig.loadCodeOwners ?? undefined,
-        orderReviewCandidates: repoConfig.orderReviewCandidates ?? undefined,
+        forge: repoConfig.forge || undefined,
+        loadCodeOwners: repoConfig.loadCodeOwners || undefined,
+        orderReviewCandidates: repoConfig.orderReviewCandidates || undefined,
         ruleSets,
-        alwaysReview: repoConfig.alwaysReview ?? [],
+        alwaysReview: repoConfig.alwaysReview || [],
         setupCommand: repoConfig.setupCommand || undefined,
-        markerTriggers: repoConfig.markerTriggers ?? [
+        markerTriggers: repoConfig.markerTriggers || [
             ...defaultMarkerTriggers,
         ],
     };
@@ -186,7 +186,7 @@ export function resolveUserConfig({
             branchNameTemplate,
             reviewCopiesDir:
                 reviewCopiesDir || userConfig.reviewCopiesDir || defaultReviewCopiesDir,
-            enabledOptInRules: userConfig.enabledOptInRules ?? [],
+            enabledOptInRules: userConfig.enabledOptInRules || [],
         };
     }
 }

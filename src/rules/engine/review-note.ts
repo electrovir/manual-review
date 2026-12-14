@@ -1,5 +1,5 @@
 import {assertWrap} from '@augment-vir/assert';
-import {escapeStringForRegExp} from '@augment-vir/common';
+import {escapeStringForRegExp, type SelectFrom} from '@augment-vir/common';
 import {splitLines, type FileState} from '../../git/file-state.js';
 import {type RepoGit} from '../../git/repo-git.js';
 import {listFilesMentioning} from '../../git/word-search.js';
@@ -140,7 +140,7 @@ export function addNoteAbove({
     text,
 }: Readonly<{
     replaceAdded: ReplacedAddedLines;
-    state: Readonly<Pick<FileState, 'path' | 'newLines'>>;
+    state: Readonly<SelectFrom<FileState, {path: true; newLines: true}>>;
     index: number;
     text: string;
 }>) {

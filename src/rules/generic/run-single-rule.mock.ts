@@ -1,3 +1,4 @@
+import {type SelectFrom} from '@augment-vir/common';
 import {type TestRepo} from '../../git/test-repo.mock.js';
 import {type Rule} from '../rule-shapes.js';
 import {runRules} from '../run-rules.js';
@@ -14,7 +15,7 @@ export async function runSingleRule({
     rule,
     alwaysReview = [],
 }: Readonly<{
-    repo: Pick<TestRepo, 'git'>;
+    repo: SelectFrom<TestRepo, {git: true}>;
     reviewBase: string;
     rule: Readonly<Rule>;
     alwaysReview?: ReadonlyArray<string>;

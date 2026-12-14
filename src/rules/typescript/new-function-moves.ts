@@ -1,5 +1,5 @@
 import {assert} from '@augment-vir/assert';
-import {createArray, escapeStringForRegExp} from '@augment-vir/common';
+import {createArray, escapeStringForRegExp, type SelectFrom} from '@augment-vir/common';
 import {dirname, join, relative} from 'node:path';
 import {commitTargets} from '../../git/commit-targets.js';
 import {
@@ -1062,7 +1062,7 @@ function buildCallStatement(site: Readonly<Site>, helper: Readonly<HelperSignatu
         return `${indent}${line.slice(Math.min(getIndent(line).length, original.length))}`;
     });
     return splitLines(
-        `${site.analysis.callPrefix ?? indent}${site.analysis.isAsync ? 'await ' : ''}${helper.name}${adjusted.join('\n')};\n`,
+        `${site.analysis.callPrefix || indent}${site.analysis.isAsync ? 'await ' : ''}${helper.name}${adjusted.join('\n')};\n`,
     );
 }
 
@@ -1622,7 +1622,9 @@ export function stageNewFunctionMoves({
     git,
     reviewBase,
     excludePathspecs,
-}: Readonly<Pick<RuleContext, 'git' | 'reviewBase' | 'excludePathspecs'>>): NewFunctionMovesResult {
+}: Readonly<
+    SelectFrom<RuleContext, {git: true; reviewBase: true; excludePathspecs: true}>
+>): NewFunctionMovesResult {
     const states = listChangedFiles({
         git,
         excludePathspecs,

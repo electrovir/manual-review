@@ -1,4 +1,4 @@
-import {extractErrorMessage} from '@augment-vir/common';
+import {extractErrorMessage, type SelectFrom} from '@augment-vir/common';
 import {
     detectRepo,
     isSameRepo,
@@ -225,7 +225,7 @@ export async function listReviewCopies({
 export function removeReviewCopy({
     git,
     copy,
-}: Readonly<{git: RepoGit; copy: Readonly<Pick<ReviewCopy, 'path' | 'branch'>>}>) {
+}: Readonly<{git: RepoGit; copy: Readonly<SelectFrom<ReviewCopy, {path: true; branch: true}>>}>) {
     git.run([
         'worktree',
         'remove',
@@ -408,7 +408,7 @@ export async function removeMergedReviewCopies({
 }: Readonly<{
     git: RepoGit;
     reviewCopiesDir: string;
-    forge: Readonly<Pick<GitForge, 'getPullRequest'>>;
+    forge: Readonly<SelectFrom<GitForge, {getPullRequest: true}>>;
 }>) {
     const copies = (
         await listReviewCopies({

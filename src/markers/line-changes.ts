@@ -168,5 +168,5 @@ export function readLineChanges({
  * @category Internal
  */
 export function readWorkingTreeLines(git: RepoGit, path: string) {
-    return git.readFile(path)?.split('\n') ?? [];
+    return git.readFile(path)?.split('\n') || [];
 }

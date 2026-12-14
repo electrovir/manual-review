@@ -1,4 +1,4 @@
-import {selectFrom} from '@augment-vir/common';
+import {selectFrom, type SelectFrom} from '@augment-vir/common';
 import {
     ForgeCapability,
     ReviewVerdict,
@@ -44,7 +44,7 @@ export type ReviewSubmission = {
     issueComments: ReadonlyArray<AnchoredComment>;
     /** The reviewer's existing pending review, which the new comments are added to. */
     pendingReview:
-        | (Readonly<Pick<Review, 'id' | 'body' | 'commitSha'>> & {
+        | (Readonly<SelectFrom<Review, {id: true; body: true; commitSha: true}>> & {
               comments: ReadonlyArray<ReviewComment>;
           })
         | undefined;
@@ -93,7 +93,9 @@ export async function buildReviewSubmission({
 }: Readonly<{
     git: RepoGit;
     forge: GitForge;
-    pullRequest: Readonly<Pick<PullRequest, 'number' | 'headRef' | 'baseBranch' | 'headSha'>>;
+    pullRequest: Readonly<
+        SelectFrom<PullRequest, {number: true; headRef: true; baseBranch: true; headSha: true}>
+    >;
     reviewedHeadSha: string;
     verdict: ReviewVerdict;
     body: string | undefined;

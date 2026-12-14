@@ -165,7 +165,7 @@ describe(postReviewSubmission.name, () => {
                     id: pending.id,
                     body: pending.body,
                     commitSha,
-                    comments: forge.reviewComments[pending.id] ?? [],
+                    comments: forge.reviewComments[pending.id] || [],
                 },
             }),
         });

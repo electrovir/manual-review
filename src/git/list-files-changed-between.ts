@@ -1,11 +1,12 @@
 import {assertWrap} from '@augment-vir/assert';
+import {type SelectFrom} from '@augment-vir/common';
 import {type ChangedFile} from 'forge-adapter';
 import {type RepoGit} from './repo-git.js';
 
 /** Recursive, so its return type can't be inferred. */
 function parseNameStatus(
     entries: ReadonlyArray<string>,
-): Pick<ChangedFile, 'path' | 'previousPath'>[] {
+): SelectFrom<ChangedFile, {path: true; previousPath: true}>[] {
     const [
         status,
         firstPath,

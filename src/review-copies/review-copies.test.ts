@@ -1,4 +1,5 @@
 import {assert} from '@augment-vir/assert';
+import {type SelectFrom} from '@augment-vir/common';
 import {describe, it} from '@augment-vir/test';
 import {pullRequestShape, PullRequestState, type GitForge} from 'forge-adapter';
 import {mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
@@ -193,7 +194,7 @@ describe(removeMergedReviewCopies.name, () => {
                 }),
             );
 
-            const forge: Pick<GitForge, 'getPullRequest'> = {
+            const forge: SelectFrom<GitForge, {getPullRequest: true}> = {
                 getPullRequest(params) {
                     const url = 'url' in params ? params.url : undefined;
                     if (url === urls.missing) {

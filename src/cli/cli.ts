@@ -1,5 +1,5 @@
 import {check} from '@augment-vir/assert';
-import {getEnumValues, log} from '@augment-vir/common';
+import {getEnumValues, log, type SelectFrom} from '@augment-vir/common';
 import {confirm, select} from '@inquirer/prompts';
 import {FlagRequirement, parseArgs, type ArgDefinitions, type ParsedArgs} from 'cli-vir';
 import {ReviewVerdict} from 'forge-adapter';
@@ -116,7 +116,10 @@ type CommandContext = {
     manualReview: ManualReview;
     inputs: ReadonlyArray<string>;
     flags: Readonly<
-        Pick<ParsedArgs<typeof cliArgDefinitions>, 'yes' | 'fresh' | 'allFiles' | 'allowStrayEdits'>
+        SelectFrom<
+            ParsedArgs<typeof cliArgDefinitions>,
+            {yes: true; fresh: true; allFiles: true; allowStrayEdits: true}
+        >
     >;
     /** Any directory in the repo the CLI runs in, for `init`, which needs no config or forge. */
     repoDir: string;
@@ -192,7 +195,7 @@ async function submitWithConfirm({
     verdict,
     summaryWords,
 }: Readonly<
-    Pick<CommandContext, 'manualReview' | 'flags'> & {
+    SelectFrom<CommandContext, {manualReview: true; flags: true}> & {
         verdict: ReviewVerdict;
         summaryWords: ReadonlyArray<string>;
     }
@@ -238,7 +241,7 @@ async function confirmDiscard({
     manualReview,
     flags,
     question,
-}: Readonly<Pick<CommandContext, 'manualReview' | 'flags'> & {question: string}>) {
+}: Readonly<SelectFrom<CommandContext, {manualReview: true; flags: true}> & {question: string}>) {
     const state = await manualReview.getState();
     if (!state) {
         throw new ManualReviewError({
@@ -408,7 +411,7 @@ export async function runManualReviewCli({
 }: Readonly<{
     rawArgs: ReadonlyArray<string>;
     /** The entry script's `import.meta`, so its path can be stripped from `rawArgs`. */
-    importMeta: Readonly<Pick<ImportMeta, 'filename'>>;
+    importMeta: Readonly<SelectFrom<ImportMeta, {filename: true}>>;
     /**
      * Passed to {@link ManualReview}. `--config` overrides `repoConfigPath`, and `--copies-dir`
      * overrides `reviewCopiesDir`.
@@ -422,7 +425,7 @@ export async function runManualReviewCli({
         commandDescription:
             'Hand-review a pull request locally: commit away the changes you do not need to read, then post the comments you type into the code as a review.',
     });
-    const command = args.command ?? (await promptForCommand());
+    const command = args.command || (await promptForCommand());
     /* c8 ignore next 5: the verdict is only prompted for after prompting for the command. */
     const inputs =
         !args.command && command === ManualReviewCommand.Next

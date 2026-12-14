@@ -1,4 +1,5 @@
 import {check} from '@augment-vir/assert';
+import {type SelectFrom} from '@augment-vir/common';
 import {PullRequestState, type GitForge, type PullRequest} from 'forge-adapter';
 import {ManualReviewError, ManualReviewErrorReason} from '../errors/manual-review.error.js';
 
@@ -61,7 +62,7 @@ export function assertReviewablePullRequest(pullRequest: Readonly<PullRequest>) 
 export async function getPullRequestById({
     forge,
     id,
-}: Readonly<{forge: Readonly<Pick<GitForge, 'getPullRequest'>>; id: PullRequestId}>) {
+}: Readonly<{forge: Readonly<SelectFrom<GitForge, {getPullRequest: true}>>; id: PullRequestId}>) {
     const isNumber = check.isNumber(id) || /^\d+$/.test(id);
     if (!isNumber && !isPullRequestUrl(id)) {
         throw new ManualReviewError({
@@ -96,7 +97,7 @@ export async function getPullRequestById({
 export async function getPullRequestForBranch({
     forge,
     headBranch,
-}: Readonly<{forge: Readonly<Pick<GitForge, 'getPullRequest'>>; headBranch: string}>) {
+}: Readonly<{forge: Readonly<SelectFrom<GitForge, {getPullRequest: true}>>; headBranch: string}>) {
     const pullRequest = await forge.getPullRequest({
         headBranch,
     });

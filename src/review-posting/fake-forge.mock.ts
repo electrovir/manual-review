@@ -1,5 +1,5 @@
 import {assertWrap} from '@augment-vir/assert';
-import {getObjectTypedValues, typedObjectFromEntries} from '@augment-vir/common';
+import {getObjectTypedValues, typedObjectFromEntries, type SelectFrom} from '@augment-vir/common';
 import {getNowInUtcTimezone} from 'date-vir';
 import {
     createForgeLinks,
@@ -109,7 +109,9 @@ export class FakeForge extends GitForge {
         verdict?: ReviewVerdict | undefined;
         body?: string | undefined;
         comments?:
-            | ReadonlyArray<Readonly<Pick<ReviewComment, 'path' | 'line' | 'body'>>>
+            | ReadonlyArray<
+                  Readonly<SelectFrom<ReviewComment, {path: true; line: true; body: true}>>
+              >
             | undefined;
     }>) {
         const review = {
@@ -129,7 +131,7 @@ export class FakeForge extends GitForge {
     }
 
     protected createReviewComment(
-        comment: Readonly<Pick<ReviewComment, 'path' | 'line' | 'body'>>,
+        comment: Readonly<SelectFrom<ReviewComment, {path: true; line: true; body: true}>>,
     ): ReviewComment {
         return {
             ...reviewCommentShape.default,
@@ -233,7 +235,7 @@ export class FakeForge extends GitForge {
                 this.reviews.find((candidate) => candidate.id === params.reviewId),
             );
             review.state = verdictStates[params.verdict];
-            review.body = params.body ?? review.body;
+            review.body = params.body || review.body;
             return review;
         });
     }
@@ -311,7 +313,9 @@ export function createPullRequestFixture({
     headRef,
     baseBranch,
     headSha,
-}: Readonly<Pick<PullRequest, 'number' | 'headRef' | 'baseBranch' | 'headSha'>>): PullRequest {
+}: Readonly<
+    SelectFrom<PullRequest, {number: true; headRef: true; baseBranch: true; headSha: true}>
+>): PullRequest {
     return {
         ...pullRequestShape.default,
         number,

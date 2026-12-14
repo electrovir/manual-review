@@ -1,7 +1,7 @@
 // cspell:words makefiles startable
 
 import {assertWrap} from '@augment-vir/assert';
-import {createArray} from '@augment-vir/common';
+import {createArray, type SelectFrom} from '@augment-vir/common';
 import {
     buildTarget,
     getAddedLineIndexes,
@@ -16,7 +16,7 @@ import {getBracketDelta} from '../engine/code-scanning.js';
 import {tokenizeCode} from '../engine/code-tokens.js';
 import {RulePhase, type Rule} from '../rule-shapes.js';
 
-type Run = Pick<Hunk, 'oldStart' | 'oldCount' | 'newStart' | 'newCount'>;
+type Run = SelectFrom<Hunk, {oldStart: true; oldCount: true; newStart: true; newCount: true}>;
 
 /** What staging one region of hunks adds to the rebuilt file. */
 type RegionPlan = {

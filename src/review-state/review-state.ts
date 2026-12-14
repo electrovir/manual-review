@@ -1,4 +1,4 @@
-import {extractErrorMessage, type MaybePromise} from '@augment-vir/common';
+import {extractErrorMessage, type MaybePromise, type SelectFrom} from '@augment-vir/common';
 import {type PullRequest} from 'forge-adapter';
 
 /**
@@ -57,7 +57,9 @@ export function createReviewStateReporter({
     copyPath,
 }: Readonly<{
     onReviewStateChange: OnReviewStateChange | undefined;
-    pullRequest: Readonly<Pick<PullRequest, 'baseRepo' | 'headBranch' | 'number' | 'url'>>;
+    pullRequest: Readonly<
+        SelectFrom<PullRequest, {baseRepo: true; headBranch: true; number: true; url: true}>
+    >;
     copyPath: string | undefined;
 }>) {
     const errors: string[] = [];
@@ -67,7 +69,11 @@ export function createReviewStateReporter({
          * Sends `state` to `onReviewStateChange`, keeping a thrown error in `errors` instead of
          * throwing.
          */
-        async report(state: Readonly<Pick<ReviewState, 'status' | 'headSha' | 'isPending'>>) {
+        async report(
+            state: Readonly<
+                SelectFrom<ReviewState, {status: true; headSha: true; isPending: true}>
+            >,
+        ) {
             try {
                 await onReviewStateChange?.({
                     ...state,

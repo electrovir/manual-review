@@ -1,5 +1,5 @@
 import {assertWrap, check} from '@augment-vir/assert';
-import {escapeStringForRegExp} from '@augment-vir/common';
+import {escapeStringForRegExp, type SelectFrom} from '@augment-vir/common';
 import {
     dropTrailingCommas,
     findClosingBracket,
@@ -271,7 +271,7 @@ function findEnclosingOpener(tokens: ReadonlyArray<string>, index: number): stri
  * @category Internal
  */
 export function substituteArguments(
-    helper: Readonly<Pick<HelperSignature, 'body'>>,
+    helper: Readonly<SelectFrom<HelperSignature, {body: true}>>,
     args: ReadonlyMap<string, string>,
 ): string {
     const tokens = tokenizeCode(helper.body);

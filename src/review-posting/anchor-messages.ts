@@ -1,3 +1,4 @@
+import {type SelectFrom} from '@augment-vir/common';
 import {type ChangedFile} from 'forge-adapter';
 import {type RepoGit} from '../git/repo-git.js';
 import {parseDiffFiles, unquotedPathsArgs} from '../markers/line-changes.js';
@@ -102,7 +103,7 @@ function postedBody({
     line,
     anchorKind,
 }: Readonly<{
-    comment: Readonly<Pick<AnchoredComment, 'origin' | 'body'>>;
+    comment: Readonly<SelectFrom<AnchoredComment, {origin: true; body: true}>>;
     path: string;
     line: number | undefined;
     anchorKind: CommentAnchorKind;
@@ -139,8 +140,10 @@ export function anchorMessages({
     git: RepoGit;
     baseSha: string;
     headSha: string;
-    messages: ReadonlyArray<Readonly<Pick<ReviewMessage, 'path' | 'anchorLine' | 'body'>>>;
-    changedFiles: ReadonlyArray<Readonly<Pick<ChangedFile, 'path' | 'hasLineDiff'>>>;
+    messages: ReadonlyArray<
+        Readonly<SelectFrom<ReviewMessage, {path: true; anchorLine: true; body: true}>>
+    >;
+    changedFiles: ReadonlyArray<Readonly<SelectFrom<ChangedFile, {path: true; hasLineDiff: true}>>>;
     /** Whether the forge supports comments on a whole file. */
     canCommentOnFiles: boolean;
 }>) {
@@ -165,7 +168,9 @@ export function anchorMessages({
             path,
             line,
             anchorKind,
-        }: Readonly<Pick<AnchoredComment, 'path' | 'line' | 'anchorKind'>>): AnchoredComment {
+        }: Readonly<
+            SelectFrom<AnchoredComment, {path: true; line: true; anchorKind: true}>
+        >): AnchoredComment {
             return {
                 path,
                 line,

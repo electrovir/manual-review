@@ -376,7 +376,7 @@ function buildMoveTarget({
         }),
     );
     function getOldLine(index: number) {
-        return renamedLines.get(index) ?? getLineAt(state.oldLines, index);
+        return renamedLines.get(index) || getLineAt(state.oldLines, index);
     }
     const inserts = inlines.reduce((blocks, {declaration, insertAt, indent, movedName}) => {
         return new Map([
@@ -384,7 +384,7 @@ function buildMoveTarget({
             [
                 insertAt,
                 [
-                    ...(blocks.get(insertAt) ?? []),
+                    ...(blocks.get(insertAt) || []),
                     buildReviewNote(
                         `${declaration.name} was moved here from its top-level declaration.${
                             movedName === declaration.name
@@ -403,7 +403,7 @@ function buildMoveTarget({
     }, new Map<number, string[]>());
     return state.oldLines.flatMap((line, index) => {
         return [
-            ...(inserts.get(index) ?? []),
+            ...(inserts.get(index) || []),
             ...(dropped.includes(index) ? [] : [getOldLine(index)]),
         ];
     });
