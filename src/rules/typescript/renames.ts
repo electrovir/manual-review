@@ -494,7 +494,6 @@ function commitRename({
     git.run([
         'commit',
         '--quiet',
-        '--no-verify',
         '-m',
         `Rename ${rename.from} to ${rename.to}`,
         '-m',

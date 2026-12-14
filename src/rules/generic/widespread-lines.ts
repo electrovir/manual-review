@@ -250,7 +250,6 @@ export const widespreadLinesRule: Rule = {
             git.run([
                 'commit',
                 '--quiet',
-                '--no-verify',
                 '-m',
                 `Widespread change: ${bucket.sample}`,
                 '-m',

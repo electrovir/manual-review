@@ -30,7 +30,6 @@ export function commitStaged({
     git.run([
         'commit',
         '--quiet',
-        '--no-verify',
         '-m',
         message,
         ...(trailer

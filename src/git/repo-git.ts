@@ -176,26 +176,40 @@ export class RepoGit {
 
     /** Runs git a single time, without the index-lock retry `run` adds. */
     protected runOnce(args: ReadonlyArray<string>, input: string | undefined) {
-        // eslint-disable-next-line sonarjs/no-os-command-from-path -- the reviewer's own git, the same one they run by hand
-        return execFileSync('git', args, {
-            cwd: this.repoDir,
-            input,
-            env: this.indexFile
-                ? {
-                      ...process.env,
-                      GIT_INDEX_FILE: this.indexFile,
-                  }
-                : undefined,
-            encoding: 'utf8',
-            maxBuffer: convertByteSize(maxGitOutputSize, {
-                bytes: true,
-            }).bytes,
-            stdio: [
-                'pipe',
-                'pipe',
-                'pipe',
+        return execFileSync(
+            // eslint-disable-next-line sonarjs/no-os-command-from-path -- the reviewer's own git, the same one they run by hand
+            'git',
+            [
+                /**
+                 * A review copy has the pull request's files checked out, and a relative
+                 * `core.hooksPath` (as husky sets) resolves inside it, so the repo's hooks could be
+                 * the pull request's own scripts. `--no-verify` skips only some hooks, such as
+                 * `pre-commit`; `post-commit`, `post-checkout`, and `post-rewrite` still run.
+                 */
+                '-c',
+                'core.hooksPath=/dev/null',
+                ...args,
             ],
-        });
+            {
+                cwd: this.repoDir,
+                input,
+                env: this.indexFile
+                    ? {
+                          ...process.env,
+                          GIT_INDEX_FILE: this.indexFile,
+                      }
+                    : undefined,
+                encoding: 'utf8',
+                maxBuffer: convertByteSize(maxGitOutputSize, {
+                    bytes: true,
+                }).bytes,
+                stdio: [
+                    'pipe',
+                    'pipe',
+                    'pipe',
+                ],
+            },
+        );
     }
 
     /** Retries a git command that failed because another git process held the index lock. */

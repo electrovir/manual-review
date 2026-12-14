@@ -163,7 +163,6 @@ export function commitTargets({
         git.run([
             'commit',
             '--quiet',
-            '--no-verify',
             '-m',
             message,
         ]);

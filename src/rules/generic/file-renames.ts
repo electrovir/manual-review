@@ -379,7 +379,6 @@ export const fileRenamesRule: Rule = {
             git.run([
                 'commit',
                 '--quiet',
-                '--no-verify',
                 '-m',
                 `Rename ${rename.oldPath} to ${rename.newPath}`,
                 '-m',

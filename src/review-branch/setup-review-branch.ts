@@ -303,7 +303,6 @@ function resolveRebase(git: RepoGit, round = 0): string[] {
         git.isSuccess([
             'commit',
             '--quiet',
-            '--no-verify',
             '--no-edit',
         ]);
         git.isSuccess([
@@ -335,7 +334,6 @@ function rebaseReviewBranch({
     git.isSuccess([
         'rebase',
         '--quiet',
-        '--no-verify',
         '--onto',
         newBase,
         oldBase,
@@ -705,7 +703,6 @@ export async function setupReviewBranch({
         git.run([
             'commit',
             '--quiet',
-            '--no-verify',
             '-m',
             restoreCommitMessage,
             '-m',

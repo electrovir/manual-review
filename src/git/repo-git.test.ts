@@ -2,6 +2,7 @@ import {assert} from '@augment-vir/assert';
 import {wait} from '@augment-vir/common';
 import {describe, it} from '@augment-vir/test';
 import {spawn} from 'node:child_process';
+import {chmodSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {RepoGit} from './repo-git.js';
@@ -129,6 +130,26 @@ describe(RepoGit.name, () => {
                     'stored\n',
                 ],
             );
+        } finally {
+            repo.cleanup();
+        }
+    });
+
+    it("never runs the repo's hooks", () => {
+        const repo = createTestRepo();
+        try {
+            repo.git.run([
+                'config',
+                'core.hooksPath',
+                '.hooks',
+            ]);
+            repo.write({
+                '.hooks/post-commit': '#!/bin/sh\ntouch hook-ran\n',
+            });
+            chmodSync(repo.git.resolvePath('.hooks/post-commit'), 0o755);
+            repo.commitAll('first');
+
+            assert.isFalse(existsSync(repo.git.resolvePath('hook-ran')));
         } finally {
             repo.cleanup();
         }
