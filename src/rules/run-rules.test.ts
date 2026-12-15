@@ -637,6 +637,68 @@ describe(runRules.name, () => {
         }
     });
 
+    it('leaves every repo config change up for review, even for a rule that commits everything', async () => {
+        const {repo} = createRepoWithBase();
+        try {
+            repo.write({
+                'manual-review.config.ts': 'export default {};\n',
+            });
+            const reviewBase = repo.commitAll('add config');
+            repo.remove([
+                'manual-review.config.ts',
+            ]);
+            repo.write({
+                'configs/manual-review.config.ts': 'export default {alwaysReview: []};\n',
+                'src/app.ts': 'export const app = 2;\n',
+            });
+
+            await runRules({
+                ...baseParams,
+                git: repo.git,
+                reviewBase,
+                ruleSets: [
+                    toRuleSet([
+                        createWholeFileRule({
+                            name: 'test/everything',
+                            commitMessage: 'Commit everything',
+                            pathspecs: [
+                                '*',
+                            ],
+                        }),
+                    ]),
+                ],
+                ownedFiles: [
+                    'src/app.ts',
+                ],
+            });
+
+            assert.deepEquals(
+                {
+                    log: repo.log(),
+                    status: repo.statusShort(),
+                    newConfig: repo.read('configs/manual-review.config.ts'),
+                },
+                {
+                    log: [
+                        'Create new files empty',
+                        'Put the repo config back up for review',
+                        'Commit everything',
+                        'Commit files owned by others',
+                        'add config',
+                        'base',
+                    ],
+                    status: [
+                        ' M configs/manual-review.config.ts',
+                        ' D manual-review.config.ts',
+                    ],
+                    newConfig: 'export default {alwaysReview: []};\n',
+                },
+            );
+        } finally {
+            repo.cleanup();
+        }
+    });
+
     it('commits an unowned file whose name has glob characters without its neighbors', async () => {
         const {repo} = createRepoWithBase();
         try {

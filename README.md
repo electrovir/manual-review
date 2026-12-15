@@ -41,7 +41,7 @@ Run `manual-review --help` for every command and flag.
 
 ## Security
 
-`manual-review` runs code from the pull request on your machine. Commands run from a review copy load `configs/manual-review.config.ts` from that copy, and the copy holds the pull request's files. A pull request that changes that file, or the `setupCommand` in it, runs whatever it wants as you. Only review pull requests from people you trust.
+`manual-review` runs code from the pull request on your machine. Commands run from a review copy load `configs/manual-review.config.ts` from that copy, and the copy holds the pull request's files. A pull request that changes that file, or the `setupCommand` in it, runs whatever it wants as you. No rule commits away a change to a repo config file in `configs/` or the repo root, so it's always up for review. Only review pull requests from people you trust.
 
 ## API
 

@@ -6,6 +6,8 @@ import {
     groupArrayBy,
     removeDuplicates,
 } from '@augment-vir/common';
+import {join} from 'node:path';
+import {repoConfigBaseName, repoConfigDirs} from '../config/read-raw-configs.js';
 import {ManualReviewError, ManualReviewErrorReason} from '../errors/manual-review.error.js';
 import {commitStaged, reviewedTrailer} from '../git/commit-staged.js';
 import {toExcludePathspecs} from '../git/file-state.js';
@@ -96,6 +98,10 @@ const isPhaseRepeated: Readonly<Record<RulePhase, boolean>> = {
     [RulePhase.Cleanup]: true,
     [RulePhase.Final]: false,
 };
+
+const repoConfigPathspecs = repoConfigDirs.map(
+    (dir) => `:(glob)${join(dir, repoConfigBaseName)}.*`,
+);
 
 function listCommitsSince(git: RepoGit, startSha: string) {
     return git
@@ -444,9 +450,27 @@ export async function runRules({
         scheduledRules: orderedRules.filter(({rule}) => !isPhaseRepeated[rule.phase]),
         state,
     });
+    /**
+     * The pull request's own config can add rules, so whatever a rule committed of the repo config
+     * goes back up for review.
+     */
+    git.run([
+        'reset',
+        '--quiet',
+        startSha,
+        '--',
+        ...repoConfigPathspecs,
+    ]);
     const commitLog = [
         ...passesRun.commits,
         ...finalRun.commits,
+        ...toCoreCommitLog({
+            ruleName: 'core/repo-config',
+            commitSha: commitStaged({
+                git,
+                message: 'Put the repo config back up for review',
+            }),
+        }),
         ...toCoreCommitLog({
             ruleName: 'core/new-files-empty',
             commitSha: commitNewFilesEmpty({

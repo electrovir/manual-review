@@ -44,6 +44,16 @@ export function getUserDirs({
 }
 
 /**
+ * The directories, relative to the repo root, that {@link findRepoConfigPath} looks in, in order.
+ *
+ * @category Internal
+ */
+export const repoConfigDirs = [
+    'configs',
+    '.',
+];
+
+/**
  * The repo config file's path: `configs/manual-review.config.<ext>`, else
  * `manual-review.config.<ext>` at the repo root, else `undefined`.
  *
@@ -51,16 +61,15 @@ export function getUserDirs({
  * @throws MultipleConfigFilesError from `config-vir` when one directory holds two config files.
  */
 export async function findRepoConfigPath(repoDir: string) {
-    return (
-        (await findConfigFile({
-            directory: join(repoDir, 'configs'),
-            baseName: repoConfigBaseName,
-        })) ||
-        (await findConfigFile({
-            directory: repoDir,
-            baseName: repoConfigBaseName,
-        }))
-    );
+    return await repoConfigDirs.reduce(async (previous: Promise<string | undefined>, dir) => {
+        return (
+            (await previous) ||
+            (await findConfigFile({
+                directory: join(repoDir, dir),
+                baseName: repoConfigBaseName,
+            }))
+        );
+    }, Promise.resolve(undefined));
 }
 
 async function readConfigFile({
