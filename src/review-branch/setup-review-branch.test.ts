@@ -2,7 +2,7 @@ import {assert} from '@augment-vir/assert';
 import {describe, it} from '@augment-vir/test';
 import {ManualReviewError} from '../errors/manual-review.error.js';
 import {createTestRepo, type TestRepo} from '../git/test-repo.mock.js';
-import {readReviewNote, ReviewNote, writeReviewNote} from './review-notes.js';
+import {readReviewNote, removeReviewNote, ReviewNote, writeReviewNote} from './review-notes.js';
 import {setupReviewBranch, type SetupReviewBranchParams} from './setup-review-branch.js';
 
 /**
@@ -269,6 +269,156 @@ describe(setupReviewBranch.name, () => {
                     ],
                     conflictedFiles: [],
                     isOnNewBase: true,
+                },
+            );
+        } finally {
+            origin.cleanup();
+            reviewer.cleanup();
+        }
+    });
+
+    it('rebases from the merge base when the review base was not recorded', async () => {
+        const {origin, reviewer} = createReviewRepos();
+        try {
+            await setup(reviewer);
+            markRead(reviewer, 'src/a.ts');
+            await removeReviewNote({
+                git: reviewer.git,
+                note: ReviewNote.ReviewBase,
+                headBranch: 'feature',
+            });
+            onBranch(origin, 'dev', () => {
+                origin.write({
+                    'src/c.ts': 'new on base\n',
+                });
+                origin.commitAll('base moves');
+            });
+            onBranch(origin, 'feature', () => {
+                origin.git.run([
+                    'merge',
+                    '--quiet',
+                    '--no-edit',
+                    'dev',
+                ]);
+            });
+
+            await setup(reviewer);
+
+            assert.deepEquals(
+                {
+                    log: reviewer.log(),
+                    status: reviewer.statusShort(),
+                },
+                {
+                    log: [
+                        'read src/a.ts',
+                        'base moves',
+                        'base',
+                    ],
+                    status: [
+                        ' M src/b.ts',
+                    ],
+                },
+            );
+        } finally {
+            origin.cleanup();
+            reviewer.cleanup();
+        }
+    });
+
+    it('does not replay a stacked parent PR after it is squash-merged into the new base', async () => {
+        const {origin, reviewer} = createReviewRepos();
+        try {
+            origin.git.run([
+                'checkout',
+                '--quiet',
+                '-b',
+                'parent',
+            ]);
+            origin.write({
+                'migrations/old-name.sql': 'migration\n',
+            });
+            origin.commitAll('parent work');
+            origin.git.run([
+                'checkout',
+                '--quiet',
+                '-B',
+                'feature',
+            ]);
+            origin.write({
+                'src/a.ts': 'a1\na2 changed\na3\n',
+            });
+            origin.commitAll('feature work');
+            origin.git.run([
+                'checkout',
+                '--quiet',
+                'dev',
+            ]);
+
+            await setup(reviewer, {
+                baseBranch: 'parent',
+            });
+            markRead(reviewer, 'src/a.ts');
+
+            onBranch(origin, 'parent', () => {
+                origin.git.run([
+                    'mv',
+                    'migrations/old-name.sql',
+                    'migrations/new-name.sql',
+                ]);
+                origin.commitAll('rename the migration');
+            });
+            onBranch(origin, 'dev', () => {
+                origin.git.run([
+                    'merge',
+                    '--quiet',
+                    '--squash',
+                    'parent',
+                ]);
+                origin.commitAll('squashed parent');
+            });
+            onBranch(origin, 'feature', () => {
+                origin.git.run([
+                    'rebase',
+                    '--quiet',
+                    '--onto',
+                    'dev',
+                    'parent',
+                ]);
+                origin.write({
+                    'src/b.ts': 'b1\nb2 changed\nb3\n',
+                });
+                origin.commitAll('more feature work');
+            });
+
+            const result = await setup(reviewer);
+
+            assert.deepEquals(
+                {
+                    log: reviewer.log(),
+                    status: reviewer.statusShort(),
+                    conflictedFiles: result.conflictedFiles,
+                    reviewedFiles: reviewer.git.runNulSeparated([
+                        'diff',
+                        '--name-only',
+                        '-z',
+                        result.reviewBase,
+                        'HEAD',
+                    ]),
+                },
+                {
+                    log: [
+                        'read src/a.ts',
+                        'squashed parent',
+                        'base',
+                    ],
+                    status: [
+                        ' M src/b.ts',
+                    ],
+                    conflictedFiles: [],
+                    reviewedFiles: [
+                        'src/a.ts',
+                    ],
                 },
             );
         } finally {

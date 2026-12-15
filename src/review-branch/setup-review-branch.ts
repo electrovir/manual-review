@@ -449,10 +449,29 @@ async function refreshReviewBranch({
     >
 >) {
     const headRef = remoteRef(headBranch);
-    const oldBase = mergeBase(git, [
-        remoteRef(baseBranch),
-        reviewBranch,
-    ]);
+    const recordedBase = await readReviewNote({
+        git,
+        note: ReviewNote.ReviewBase,
+        headBranch,
+    });
+    /**
+     * Not the merge base with the base branch: once that branch's history is rewritten (a stacked
+     * parent PR squash-merged or force-pushed), the merge base falls below the old base commits,
+     * and the rebase would replay them into the review diff.
+     */
+    const oldBase =
+        recordedBase &&
+        git.isSuccess([
+            'merge-base',
+            '--is-ancestor',
+            recordedBase,
+            reviewBranch,
+        ])
+            ? recordedBase
+            : mergeBase(git, [
+                  remoteRef(baseBranch),
+                  reviewBranch,
+              ]);
     const newBase = mergeBase(git, [
         remoteRef(baseBranch),
         headRef,
