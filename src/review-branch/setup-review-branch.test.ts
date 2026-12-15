@@ -278,52 +278,27 @@ describe(setupReviewBranch.name, () => {
     });
 
     it('rebases from the merge base when the review base was not recorded', async () => {
-        const {origin, reviewer} = createReviewRepos();
-        try {
-            await setup(reviewer);
-            markRead(reviewer, 'src/a.ts');
+        await testMergeBaseFallback(async (reviewer) => {
             await removeReviewNote({
                 git: reviewer.git,
                 note: ReviewNote.ReviewBase,
                 headBranch: 'feature',
             });
-            onBranch(origin, 'dev', () => {
-                origin.write({
-                    'src/c.ts': 'new on base\n',
-                });
-                origin.commitAll('base moves');
-            });
-            onBranch(origin, 'feature', () => {
-                origin.git.run([
-                    'merge',
-                    '--quiet',
-                    '--no-edit',
-                    'dev',
-                ]);
-            });
+        });
+    });
 
-            await setup(reviewer);
-
-            assert.deepEquals(
-                {
-                    log: reviewer.log(),
-                    status: reviewer.statusShort(),
-                },
-                {
-                    log: [
-                        'read src/a.ts',
-                        'base moves',
-                        'base',
-                    ],
-                    status: [
-                        ' M src/b.ts',
-                    ],
-                },
-            );
-        } finally {
-            origin.cleanup();
-            reviewer.cleanup();
-        }
+    it('rebases from the merge base when the recorded review base is not on the review branch', async () => {
+        await testMergeBaseFallback(async (reviewer) => {
+            await writeReviewNote({
+                git: reviewer.git,
+                note: ReviewNote.ReviewBase,
+                headBranch: 'feature',
+                value: reviewer.git.run([
+                    'rev-parse',
+                    'origin/feature',
+                ]),
+            });
+        });
     });
 
     it('does not replay a stacked parent PR after it is squash-merged into the new base', async () => {
@@ -1159,3 +1134,48 @@ describe(setupReviewBranch.name + ' with a binary file', () => {
         }
     });
 });
+
+async function testMergeBaseFallback(breakReviewBase: (reviewer: TestRepo) => Promise<void>) {
+    const {origin, reviewer} = createReviewRepos();
+    try {
+        await setup(reviewer);
+        markRead(reviewer, 'src/a.ts');
+        await breakReviewBase(reviewer);
+        onBranch(origin, 'dev', () => {
+            origin.write({
+                'src/c.ts': 'new on base\n',
+            });
+            origin.commitAll('base moves');
+        });
+        onBranch(origin, 'feature', () => {
+            origin.git.run([
+                'merge',
+                '--quiet',
+                '--no-edit',
+                'dev',
+            ]);
+        });
+
+        await setup(reviewer);
+
+        assert.deepEquals(
+            {
+                log: reviewer.log(),
+                status: reviewer.statusShort(),
+            },
+            {
+                log: [
+                    'read src/a.ts',
+                    'base moves',
+                    'base',
+                ],
+                status: [
+                    ' M src/b.ts',
+                ],
+            },
+        );
+    } finally {
+        origin.cleanup();
+        reviewer.cleanup();
+    }
+}
