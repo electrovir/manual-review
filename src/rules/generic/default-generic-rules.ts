@@ -6,7 +6,7 @@ import {widespreadLinesRule} from './widespread-lines.js';
 
 /**
  * Rules for any language: test files, file renames, lines repeated across many files, and
- * whitespace-only changes. The default when a repo config sets no `ruleSets`.
+ * whitespace-only changes.
  *
  * @category Util
  */

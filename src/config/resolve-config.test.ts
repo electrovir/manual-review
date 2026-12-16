@@ -2,7 +2,6 @@ import {assert} from '@augment-vir/assert';
 import {describe, it} from '@augment-vir/test';
 import {ManualReviewError} from '../errors/manual-review.error.js';
 import {createWholeFileRule} from '../rules/factories/create-whole-file-rule.js';
-import {defaultGenericRules} from '../rules/generic/default-generic-rules.js';
 import {type OrderReviewCandidates} from './config-shapes.js';
 import {
     defaultBranchNameTemplate,
@@ -19,9 +18,7 @@ describe(resolveRepoConfig.name, () => {
             forge: undefined,
             loadCodeOwners: undefined,
             orderReviewCandidates: undefined,
-            ruleSets: [
-                defaultGenericRules,
-            ],
+            ruleSets: [],
             alwaysReview: [],
             setupCommand: undefined,
             markerTriggers: [

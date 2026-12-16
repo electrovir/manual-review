@@ -1,6 +1,7 @@
 import {assert} from '@augment-vir/assert';
 import {describe, it} from '@augment-vir/test';
 import {RepoGit} from '../git/repo-git.js';
+import {defaultGenericRules} from '../rules/generic/default-generic-rules.js';
 import {readReviewProgress} from './review-progress.js';
 import {createReviewSession} from './review-session.mock.js';
 import {startReview} from './start-review.js';
@@ -33,6 +34,11 @@ describe(readReviewProgress.name, () => {
             headFiles: {
                 'src/thing.ts': 'const thing = 2;\n',
                 'src/thing.test.ts': 'test thing\n',
+            },
+            repoConfig: {
+                ruleSets: [
+                    defaultGenericRules,
+                ],
             },
         });
         try {

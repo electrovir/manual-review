@@ -12,6 +12,7 @@ import {join} from 'node:path';
 import {ManualReviewError, ManualReviewErrorReason} from '../errors/manual-review.error.js';
 import {RepoGit} from '../git/repo-git.js';
 import {ReviewStatus} from '../review-state/review-state.js';
+import {defaultGenericRules} from '../rules/generic/default-generic-rules.js';
 import {RulePhase} from '../rules/rule-shapes.js';
 import {PullRequestPick} from './pull-request-lookup.js';
 import {checkOutReviewBranch, createReviewSession} from './review-session.mock.js';
@@ -23,6 +24,11 @@ describe(startReview.name, () => {
             headFiles: {
                 'src/thing.ts': 'const thing = 2;\n',
                 'src/thing.test.ts': 'test thing\n',
+            },
+            repoConfig: {
+                ruleSets: [
+                    defaultGenericRules,
+                ],
             },
         });
         try {

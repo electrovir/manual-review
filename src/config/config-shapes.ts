@@ -118,10 +118,9 @@ export const repoConfigShape = defineShape({
     /**
      * The rules that commit away changes: rule sets imported from `manual-review` (such as
      * `defaultTypeScriptRules`), from another package, or written in the config. TS and JS configs
-     * only. Setting this replaces the default, so include `defaultGenericRules` yourself to keep
-     * it.
+     * only. Without it no rule runs, so every change stays up for review.
      *
-     * @default [defaultGenericRules]
+     * @default [ ]
      */
     ruleSets: nullableShape([
         ruleSetShape,

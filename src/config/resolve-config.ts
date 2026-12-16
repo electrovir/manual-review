@@ -2,7 +2,6 @@ import {extractErrorMessage, type PartialWithUndefined} from '@augment-vir/commo
 import {isAbsolute} from 'node:path';
 import {assertWrapValidShape} from 'object-shape-tester';
 import {ManualReviewError, ManualReviewErrorReason} from '../errors/manual-review.error.js';
-import {defaultGenericRules} from '../rules/generic/default-generic-rules.js';
 import {type RuleSet} from '../rules/rule-shapes.js';
 import {
     ConfigLayer,
@@ -126,9 +125,7 @@ export function resolveRepoConfig(rawRepoConfig: unknown): ResolvedRepoConfig {
         config: rawRepoConfig,
         layer: ConfigLayer.Repo,
     });
-    const ruleSets = repoConfig.ruleSets || [
-        defaultGenericRules,
-    ];
+    const ruleSets = repoConfig.ruleSets || [];
     assertUniqueRuleNames(ruleSets);
 
     return {
