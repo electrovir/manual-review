@@ -1,5 +1,5 @@
-<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>ReviewState | manual-review - v0.2.1</title><meta name="description" content="Documentation for manual-review"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css?cache=1797289154873"/><link rel="stylesheet" href="../assets/highlight.css?cache=1797289154873"/><script defer src="../assets/main.js?cache=1797289154873"></script><script async src="../assets/icons.js?cache=1797289154873" id="tsd-icons-script"></script><script async src="../assets/search.js?cache=1797289154873" id="tsd-search-script"></script><script async src="../assets/navigation.js?cache=1797289154873" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
-<div class="tsd-toolbar-contents container"><a href="../index.html" class="title">manual-review - v0.2.1</a>
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>ReviewState | manual-review - v0.2.2</title><meta name="description" content="Documentation for manual-review"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css?cache=1797399535549"/><link rel="stylesheet" href="../assets/highlight.css?cache=1797399535549"/><script defer src="../assets/main.js?cache=1797399535549"></script><script async src="../assets/icons.js?cache=1797399535549" id="tsd-icons-script"></script><script async src="../assets/search.js?cache=1797399535549" id="tsd-search-script"></script><script async src="../assets/navigation.js?cache=1797399535549" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="../index.html" class="title">manual-review - v0.2.2</a>
 <div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
 <ul role="listbox" id="tsd-search-results"></ul>
 <div id="tsd-search-status" aria-live="polite" aria-atomic="true">
@@ -15,7 +15,7 @@
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">type</span> <span class="tsd-kind-type-alias">ReviewState</span> <span class="tsd-signature-symbol">=</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#copypath">copyPath</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#headbranch">headBranch</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#headsha">headSha</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#ispending">isPending</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#prnumber">prNumber</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#prurl">prUrl</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#repo">repo</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#status">status</a><span class="tsd-signature-symbol">:</span> <a href="../enums/ReviewStatus.html" class="tsd-signature-type tsd-kind-enum">ReviewStatus</a><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/fce465d9d2a63e4abee6d1b1cccfbbe3815f83ef/src/review-state/review-state.ts#L24">review-state/review-state.ts:24</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/c73f9e0870c8db416dfa974db7f408c13f8a7c7f/src/review-state/review-state.ts#L24">review-state/review-state.ts:24</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -41,48 +41,48 @@
 <div class="tsd-comment tsd-typography"><p>The review copy the review runs in, or <code>undefined</code> when it runs in the repo's own checkout.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/fce465d9d2a63e4abee6d1b1cccfbbe3815f83ef/src/review-state/review-state.ts#L31">review-state/review-state.ts:31</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/c73f9e0870c8db416dfa974db7f408c13f8a7c7f/src/review-state/review-state.ts#L31">review-state/review-state.ts:31</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="headbranch"><span>head<wbr/>Branch</span><a href="#headbranch" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">headBranch</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/fce465d9d2a63e4abee6d1b1cccfbbe3815f83ef/src/review-state/review-state.ts#L27">review-state/review-state.ts:27</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/c73f9e0870c8db416dfa974db7f408c13f8a7c7f/src/review-state/review-state.ts#L27">review-state/review-state.ts:27</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="headsha"><span>head<wbr/>Sha</span><a href="#headsha" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">headSha</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span></div>
 <div class="tsd-comment tsd-typography"><p>The PR head the reviewer is reading, or <code>undefined</code> before the review branch is set up.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/fce465d9d2a63e4abee6d1b1cccfbbe3815f83ef/src/review-state/review-state.ts#L33">review-state/review-state.ts:33</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/c73f9e0870c8db416dfa974db7f408c13f8a7c7f/src/review-state/review-state.ts#L33">review-state/review-state.ts:33</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="ispending"><span>is<wbr/>Pending</span><a href="#ispending" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">isPending</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div>
 <div class="tsd-comment tsd-typography"><p>Work for this status is still running, such as setting up the review branch after <code>start</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/fce465d9d2a63e4abee6d1b1cccfbbe3815f83ef/src/review-state/review-state.ts#L36">review-state/review-state.ts:36</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/c73f9e0870c8db416dfa974db7f408c13f8a7c7f/src/review-state/review-state.ts#L36">review-state/review-state.ts:36</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="prnumber"><span>pr<wbr/>Number</span><a href="#prnumber" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">prNumber</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/fce465d9d2a63e4abee6d1b1cccfbbe3815f83ef/src/review-state/review-state.ts#L28">review-state/review-state.ts:28</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/c73f9e0870c8db416dfa974db7f408c13f8a7c7f/src/review-state/review-state.ts#L28">review-state/review-state.ts:28</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="prurl"><span>pr<wbr/>Url</span><a href="#prurl" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">prUrl</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/fce465d9d2a63e4abee6d1b1cccfbbe3815f83ef/src/review-state/review-state.ts#L29">review-state/review-state.ts:29</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/c73f9e0870c8db416dfa974db7f408c13f8a7c7f/src/review-state/review-state.ts#L29">review-state/review-state.ts:29</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="repo"><span>repo</span><a href="#repo" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">repo</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>The repo as <code>owner/name</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/fce465d9d2a63e4abee6d1b1cccfbbe3815f83ef/src/review-state/review-state.ts#L26">review-state/review-state.ts:26</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/c73f9e0870c8db416dfa974db7f408c13f8a7c7f/src/review-state/review-state.ts#L26">review-state/review-state.ts:26</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="status"><span>status</span><a href="#status" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">status</span><span class="tsd-signature-symbol">:</span> <a href="../enums/ReviewStatus.html" class="tsd-signature-type tsd-kind-enum">ReviewStatus</a></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/fce465d9d2a63e4abee6d1b1cccfbbe3815f83ef/src/review-state/review-state.ts#L34">review-state/review-state.ts:34</a></li></ul></aside></section></section></details></div>
+<li>Defined in <a href="https://github.com/electrovir/manual-review/blob/c73f9e0870c8db416dfa974db7f408c13f8a7c7f/src/review-state/review-state.ts#L34">review-state/review-state.ts:34</a></li></ul></aside></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
@@ -100,7 +100,7 @@
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Properties</summary>
 <div><a href="#copypath"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>copy<wbr/>Path</span></a><a href="#headbranch"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>head<wbr/>Branch</span></a><a href="#headsha"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>head<wbr/>Sha</span></a><a href="#ispending"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>is<wbr/>Pending</span></a><a href="#prnumber"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>pr<wbr/>Number</span></a><a href="#prurl"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>pr<wbr/>Url</span></a><a href="#repo"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>repo</span></a><a href="#status"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>status</span></a></div></details></div></details></div>
 <div class="site-menu">
-<nav class="tsd-navigation"><a href="../modules.html">manual-review - v0.2.1</a>
+<nav class="tsd-navigation"><a href="../modules.html">manual-review - v0.2.2</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">
 <li>Loading...</li></ul></nav></div></div></div><footer>
 <p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>

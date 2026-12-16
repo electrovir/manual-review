@@ -1,5 +1,5 @@
-<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>manual-review - v0.2.1</title><meta name="description" content="Documentation for manual-review"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css?cache=1797289154873"/><link rel="stylesheet" href="assets/highlight.css?cache=1797289154873"/><script defer src="assets/main.js?cache=1797289154873"></script><script async src="assets/icons.js?cache=1797289154873" id="tsd-icons-script"></script><script async src="assets/search.js?cache=1797289154873" id="tsd-search-script"></script><script async src="assets/navigation.js?cache=1797289154873" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
-<div class="tsd-toolbar-contents container"><a href="index.html" class="title">manual-review - v0.2.1</a>
+<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>manual-review - v0.2.2</title><meta name="description" content="Documentation for manual-review"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css?cache=1797399535549"/><link rel="stylesheet" href="assets/highlight.css?cache=1797399535549"/><script defer src="assets/main.js?cache=1797399535549"></script><script async src="assets/icons.js?cache=1797399535549" id="tsd-icons-script"></script><script async src="assets/search.js?cache=1797399535549" id="tsd-search-script"></script><script async src="assets/navigation.js?cache=1797399535549" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="index.html" class="title">manual-review - v0.2.2</a>
 <div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
 <ul role="listbox" id="tsd-search-results"></ul>
 <div id="tsd-search-status" aria-live="polite" aria-atomic="true">
@@ -7,7 +7,7 @@
 <div class="container container-main">
 <div class="col-content">
 <div class="tsd-page-title">
-<h1>manual-review - v0.2.1</h1></div>
+<h1>manual-review - v0.2.2</h1></div>
 <div class="tsd-panel tsd-typography"><h1 id="manual-review" class="tsd-anchor-link">manual-review<a href="#manual-review" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h1>
 <p>Hand-review a pull request in your own editor. It commits away every change you don't need to read (tests, renames, moved code, whitespace), so the diff left over is only the code that matters. Type review comments into the code, then post them all as your review with one command.</p>
 <h2 id="install" class="tsd-anchor-link">Install<a href="#install" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
@@ -43,7 +43,7 @@
 <h2 id="config" class="tsd-anchor-link">Config<a href="#config" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p><code>manual-review init</code> writes a starter config to <code>configs/manual-review.config.ts</code>, or to the path given with <code>--config</code>. Pick the rule sets for your stack there: <code>defaultGenericRules</code>, <code>defaultTypeScriptRules</code>, <code>defaultNpmRules</code>, <code>defaultPrismaRules</code>, <code>defaultCssRules</code>, or <code>defaultVirRules</code>. The repo needs <code>manual-review</code> as a dev dependency for that file to import it. A review started from outside a checkout of the repo doesn't read that file, so give it with <code>--config</code>.</p>
 <h2 id="security" class="tsd-anchor-link">Security<a href="#security" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p><code>manual-review</code> runs code from the pull request on your machine. Commands run from a review copy load <code>configs/manual-review.config.ts</code> from that copy, and the copy holds the pull request's files. A pull request that changes that file, or the <code>setupCommand</code> in it, runs whatever it wants as you. Only review pull requests from people you trust.</p>
+<p><code>manual-review</code> runs code from the pull request on your machine. Commands run from a review copy load <code>configs/manual-review.config.ts</code> from that copy, and the copy holds the pull request's files. A pull request that changes that file, or the <code>setupCommand</code> in it, runs whatever it wants as you. No rule commits away a change to a repo config file in <code>configs/</code> or the repo root, so it's always up for review. Only review pull requests from people you trust.</p>
 <h2 id="api" class="tsd-anchor-link">API<a href="#api" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Everything the CLI does is on the <code>ManualReview</code> class:</p>
 <!-- example-link: src/readme-examples/review.example.ts -->
@@ -73,7 +73,7 @@
 <li><a href="#security"><span>Security</span></a></li>
 <li><a href="#api"><span>API</span></a></li></ul></div></details></div>
 <div class="site-menu">
-<nav class="tsd-navigation"><a href="modules.html">manual-review - v0.2.1</a>
+<nav class="tsd-navigation"><a href="modules.html">manual-review - v0.2.2</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">
 <li>Loading...</li></ul></nav></div></div></div><footer>
 <p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
