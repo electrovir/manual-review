@@ -52,6 +52,10 @@ function cacheLoad<Value>({
  * Constructing one does nothing. The first method call loads the user config, connects to the
  * forge, and checks its login, so a bad user config or a missing login rejects that call.
  *
+ * A JavaScript or TypeScript rules config, and everything it imports, is only loaded once per
+ * process and path. To have a later `start` or `reset` of the same review see changes to it, make
+ * each call in a new process or worker thread.
+ *
  * @category Main
  */
 export class ManualReview {

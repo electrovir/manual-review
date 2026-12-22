@@ -17,12 +17,11 @@ describe(readReviewProgress.name, () => {
                 await readReviewProgress({
                     git: review.work.git,
                     headBranch: 'feature',
-                    configOverrides: review.session.configOverrides,
                 }),
                 {
                     commits: [],
                     unpostedMarkers: [],
-                    rulesConfigError: undefined,
+                    areMarkerTriggersUnknown: false,
                 },
             );
         } finally {
@@ -55,7 +54,6 @@ describe(readReviewProgress.name, () => {
                     await readReviewProgress({
                         git: copyGit,
                         headBranch: 'feature',
-                        configOverrides: review.session.configOverrides,
                     })
                 ).commits.map((commit) => commit.replace(/^\w+ /, '')),
                 [

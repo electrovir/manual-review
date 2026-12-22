@@ -109,7 +109,7 @@ describe(findCheckedOutReviewState.name, () => {
         }
     });
 
-    it('skips code ownership when the head branch has no pull request', async () => {
+    it('reads a review whose head branch has no pull request', async () => {
         const review = createReviewSession();
         try {
             checkOutReviewBranch(review);
@@ -124,12 +124,12 @@ describe(findCheckedOutReviewState.name, () => {
 
             assert.deepEquals(
                 {
+                    headBranch: state?.headBranch,
                     pullRequest: state?.pullRequest,
-                    codeOwnership: state?.codeOwnership,
                 },
                 {
+                    headBranch: 'feature',
                     pullRequest: undefined,
-                    codeOwnership: undefined,
                 },
             );
         } finally {

@@ -37,7 +37,7 @@ Run `manual-review --help` for every command and flag.
 
 ## Config
 
-A repo has two config files: the init config and the rules config. Every command reads them from the review copy, as the pull request has them. Each one is looked for in `configs/` and then the repo root.
+A repo has two config files: the init config and the rules config. They're read from the review copy, as the pull request has them. Each one is looked for in `configs/` and then the repo root.
 
 The init config, `manual-review-init.config.json`, gets the review copy ready. It's always JSON, so it loads before any dependencies are installed:
 
@@ -58,7 +58,7 @@ To use other files, pass `--init-config` and `--rules-config`. A relative path i
 
 ## Security
 
-`manual-review` runs code from the pull request on your machine. `start` runs the `setupCommand` in the review copy's `manual-review-init.config.json`. Every command that finds a review loads that review copy's `manual-review.config.ts`. The copy holds the pull request's files, so a pull request that changes either file, or anything they run, runs whatever it wants as you. No rule commits away a change to either file, so those changes are always up for review, but only after they have run. Only review pull requests from people you trust.
+`manual-review` runs code from the pull request on your machine. `start` runs the `setupCommand` in the review copy's `manual-review-init.config.json`. `start`, `reset`, and posting a review load that review copy's `manual-review.config.ts`. The copy holds the pull request's files, so a pull request that changes either file, or anything they run, runs whatever it wants as you. No rule commits away a change to either file, so those changes are always up for review, but only after they have run. Only review pull requests from people you trust.
 
 ## API
 

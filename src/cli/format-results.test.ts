@@ -351,18 +351,17 @@ describe(formatReviewState.name, () => {
         );
     });
 
-    it("says when the review's rules config did not load", () => {
+    it("says when the review's comment markers are not known", () => {
         assert.strictEquals(
             formatReviewState(
                 createReviewState({
-                    rulesConfigError: 'Failed to load the rules config: broken',
+                    areMarkerTriggersUnknown: true,
                 }),
             ),
             [
                 reviewingLine,
                 '1 file(s) left to read.',
-                'Failed to load the rules config: broken',
-                'Only review comments that use the default markers are found.',
+                "There is no record of this review's comment markers, so only comments that use the default ones are found.",
             ].join('\n'),
         );
     });
@@ -397,12 +396,12 @@ describe(formatDiscarded.name, () => {
                             line: 4,
                         },
                     ],
-                    rulesConfigError: undefined,
+                    areMarkerTriggersUnknown: false,
                 }),
                 formatDiscarded({
                     commits: [],
                     unpostedMarkers: [],
-                    rulesConfigError: undefined,
+                    areMarkerTriggersUnknown: false,
                 }),
             ],
             [

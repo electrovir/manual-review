@@ -13,6 +13,11 @@ export enum ReviewNote {
     ReviewBase = 'review-base',
     /** The PR head commit the review branch was built from, which the reviewer is reading. */
     ReviewedHead = 'reviewed-head',
+    /**
+     * The rules config's `markerTriggers`, as JSON, for every command but `submit`, which loads the
+     * config. Missing until the rules config loads.
+     */
+    MarkerTriggers = 'marker-triggers',
 }
 
 function getNotePath({git, note, headBranch}: Readonly<ReviewNoteParams>) {

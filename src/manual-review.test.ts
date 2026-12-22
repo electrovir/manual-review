@@ -14,6 +14,7 @@ import {
     createReviewSession,
     pointOriginAtForge,
 } from './review-actions/review-session.mock.js';
+import {type StartReviewResult} from './review-actions/start-review.js';
 import {getCommonGitDir, removeReviewCopy} from './review-copies/review-copies.js';
 import {type ReviewState, ReviewStatus} from './review-state/review-state.js';
 import {type ManualReviewOptions} from './session/load-session.js';
@@ -462,6 +463,65 @@ describe(ManualReview.name, () => {
         }
     });
 
+    it('runs the rules of a config that changed since the review started', async () => {
+        const importedConfigPath = 'configs/my-rules.js';
+        async function runAfterPush(
+            continueReview: (
+                manualReview: ManualReview,
+            ) => Promise<SelectFrom<StartReviewResult, {ruleCommits: true}>>,
+        ) {
+            const {review, options} = createTranslationsReview({
+                'configs/package.json': '{"type": "module"}\n',
+                [translationsConfigPath]: "export {default} from './my-rules.js';\n",
+                [importedConfigPath]: translationsConfig,
+            });
+            try {
+                /** Given as an object so nothing is imported yet, as in a new CLI process. */
+                const {copyPath} = await new ManualReview({
+                    ...options,
+                    repoDir: review.work.dir,
+                    rulesConfig: {},
+                }).start({
+                    pr: 7,
+                });
+                review.pullRequest.headSha = review.pushToHead({
+                    [importedConfigPath]: translationsConfig.replace(
+                        'fixture/translations',
+                        'fixture/pushed',
+                    ),
+                });
+                const continued = await continueReview(
+                    new ManualReview({
+                        ...options,
+                        repoDir: copyPath,
+                    }),
+                );
+                return continued.ruleCommits.map((commits) => commits.ruleName);
+            } finally {
+                review.cleanup();
+            }
+        }
+
+        assert.deepEquals(
+            {
+                started: await runAfterPush(async (manualReview) => {
+                    return await manualReview.start({
+                        pr: 7,
+                    });
+                }),
+                /** The CLI shows the state before it resets. */
+                reset: await runAfterPush(async (manualReview) => {
+                    await manualReview.getState();
+                    return await manualReview.reset();
+                }),
+            },
+            {
+                started: ['fixture/pushed'],
+                reset: ['fixture/pushed'],
+            },
+        );
+    });
+
     it("keeps unposted comments that only the review copy's config recognizes", async () => {
         const {review, options, sshConfig} = createTranslationsReview({
             'manual-review.config.json': '{"markerTriggers": ["nit"]}\n',
@@ -562,10 +622,18 @@ describe(ManualReview.name, () => {
             );
             const aborted = await copyManualReview.abort();
 
-            assert.strictEquals(aborted.rulesConfigError, state?.rulesConfigError);
-
-            assert.isIn("Cannot find package 'translations-config'", state?.rulesConfigError || '');
-            assert.isFalse(existsSync(copyPath));
+            assert.deepEquals(
+                {
+                    unknownInState: state?.areMarkerTriggersUnknown,
+                    unknownInAborted: aborted.areMarkerTriggersUnknown,
+                    isCopyLeft: existsSync(copyPath),
+                },
+                {
+                    unknownInState: true,
+                    unknownInAborted: true,
+                    isCopyLeft: false,
+                },
+            );
         } finally {
             review.cleanup();
         }

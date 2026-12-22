@@ -1,4 +1,4 @@
-import {extractErrorMessage, type PartialWithUndefined, type SelectFrom} from '@augment-vir/common';
+import {type PartialWithUndefined, type SelectFrom} from '@augment-vir/common';
 import {type GitForge, type HostGitForge} from 'forge-adapter';
 import {homedir} from 'node:os';
 import {
@@ -97,27 +97,6 @@ export async function loadRulesConfig({
                 : rulesConfigPath || (await loadInitConfig(location)).rulesConfigPath,
         }),
     );
-}
-
-/**
- * Same as {@link loadRulesConfig}, but a config that fails to load gives the default one along with
- * the `loadError`. For what must work on a review whose setup failed, which often leaves its rules
- * config unable to load.
- *
- * @category Internal
- */
-export async function loadRulesConfigOrDefault(location: Parameters<typeof loadRulesConfig>[0]) {
-    try {
-        return {
-            rulesConfig: await loadRulesConfig(location),
-            loadError: undefined,
-        };
-    } catch (error) {
-        return {
-            rulesConfig: resolveRulesConfig({}),
-            loadError: extractErrorMessage(error),
-        };
-    }
 }
 
 /**

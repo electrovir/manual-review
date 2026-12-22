@@ -11,7 +11,12 @@ import {
     buildReviewBranchName,
     findReviewedHeadBranch,
 } from '../review-branch/review-branch-name.js';
-import {readReviewNote, ReviewNote} from '../review-branch/review-notes.js';
+import {
+    readReviewNote,
+    removeReviewNote,
+    ReviewNote,
+    writeReviewNote,
+} from '../review-branch/review-notes.js';
 import {setupReviewBranch} from '../review-branch/setup-review-branch.js';
 import {
     ensurePullRequestCopy,
@@ -105,7 +110,6 @@ async function startReviewIn({
         await assertNoUnpostedMarkers({
             git,
             headBranch: checkedOutReviewHead,
-            configOverrides: session.configOverrides,
         });
     }
 
@@ -127,6 +131,12 @@ async function startReviewIn({
             reviewBranch,
             isFresh: !!isFresh,
             isWorkingTreeDisposable: !!checkedOutReviewHead,
+        });
+        /** They were for the previous head, and the new config may fail to load. */
+        await removeReviewNote({
+            git,
+            note: ReviewNote.MarkerTriggers,
+            headBranch: pullRequest.headBranch,
         });
         await reporter.report({
             status: ReviewStatus.Started,
@@ -150,12 +160,23 @@ async function startReviewIn({
             });
         }
         const rulesConfigPath = configLocation.rulesConfigPath || initConfig.rulesConfigPath;
+        /**
+         * Don't load this before the refresh above or the setup command, not even to read one
+         * field: Node.js keeps the first load of a module, and some failed imports, for the whole
+         * process, so this would then give the old config or fail.
+         */
         const rulesConfig = resolveRulesConfig(
             await readRawRulesConfig({
                 ...configLocation,
                 rulesConfigPath,
             }),
         );
+        await writeReviewNote({
+            git,
+            note: ReviewNote.MarkerTriggers,
+            headBranch: pullRequest.headBranch,
+            value: JSON.stringify(rulesConfig.markerTriggers),
+        });
 
         const previousChangeRequestsPromise = findPreviousChangeRequests({
             forge: session.forge,
@@ -409,7 +430,6 @@ export async function resetReview({
     const discarded = await readReviewProgress({
         git: review.git,
         headBranch: review.headBranch,
-        configOverrides: session.configOverrides,
     });
     return {
         ...(await startReviewIn({

@@ -14,11 +14,10 @@ function formatMarkers(markers: ReadonlyArray<Readonly<MarkerLocation>>) {
     return markers.map((marker) => `${marker.path}:${marker.line}`);
 }
 
-function formatRulesConfigError(rulesConfigError: string | undefined) {
-    return rulesConfigError
+function formatUnknownMarkers(areMarkerTriggersUnknown: boolean) {
+    return areMarkerTriggersUnknown
         ? [
-              rulesConfigError,
-              'Only review comments that use the default markers are found.',
+              "There is no record of this review's comment markers, so only comments that use the default ones are found.",
           ]
         : [];
 }
@@ -205,7 +204,7 @@ export function formatReviewState(
               ]
             : []),
         `${state.unreviewedFiles.length} file(s) left to read.`,
-        ...formatRulesConfigError(state.rulesConfigError),
+        ...formatUnknownMarkers(state.areMarkerTriggersUnknown),
         ...(state.unpostedMarkers.length
             ? [
                   'Unposted review comments:',
@@ -225,7 +224,7 @@ export function formatDiscarded(
 ) {
     return [
         `Discarded ${discarded.commits.length} reviewed commit(s).`,
-        ...formatRulesConfigError(discarded.rulesConfigError),
+        ...formatUnknownMarkers(discarded.areMarkerTriggersUnknown),
         ...(discarded.unpostedMarkers.length
             ? [
                   'Discarded unposted review comments:',
