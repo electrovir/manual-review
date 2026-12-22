@@ -89,11 +89,6 @@ const translationsSummary = {
     ],
 };
 
-/** Lets a TypeScript rules config with `export default` load. */
-const modulePackageJson = {
-    'package.json': '{"type": "module"}\n',
-};
-
 /**
  * A review whose pull request changes `src/thing.ts` and `translations/en.json`, with `configFiles`
  * committed on both branches.
@@ -103,18 +98,14 @@ function createTranslationsReview(
         [translationsConfigPath]: translationsConfig,
     },
 ) {
-    const config = {
-        ...modulePackageJson,
-        ...configFiles,
-    };
     return createManualReview({
         baseFiles: {
-            ...config,
+            ...configFiles,
             'src/thing.ts': 'const thing = 1;\n',
             'translations/en.json': '{"hello": "Hello"}\n',
         },
         headFiles: {
-            ...config,
+            ...configFiles,
             'src/thing.ts': 'const thing = 2;\n',
             'translations/en.json': '{"hello": "Hi"}\n',
         },
@@ -553,7 +544,6 @@ describe(ManualReview.name, () => {
     it("fails to start when the pull request's config can't be loaded", async () => {
         const {review, options, sshConfig} = createManualReview({
             headFiles: {
-                ...modulePackageJson,
                 [translationsConfigPath]: "import 'not-installed-package';\nexport default {};\n",
                 'src/thing.ts': 'const thing = 2;\n',
             },
@@ -567,7 +557,7 @@ describe(ManualReview.name, () => {
                 }),
                 {
                     matchMessage:
-                        "Failed to load the rules config: Cannot find package 'not-installed-package'",
+                        "Failed to load the rules config: Cannot find module 'not-installed-package'",
                 },
             );
         } finally {
@@ -693,7 +683,6 @@ describe(ManualReview.name, () => {
     it('keeps a changed config at another path up for review, whatever its own rules commit', async () => {
         const {review, options} = createManualReview({
             baseFiles: {
-                ...modulePackageJson,
                 'src/thing.ts': 'const thing = 1;\n',
             },
             headFiles: {

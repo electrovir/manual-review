@@ -112,7 +112,6 @@ describe(readRawRulesConfig.name, () => {
                     'config/manual-review/config.toml': 'reviewCopiesDir = "toml"\n',
                 }),
                 readFrom({
-                    'repo/package.json': '{"type": "module"}',
                     'repo/manual-review.config.ts':
                         "export default {alwaysReview: ['ts']} satisfies Record<string, string[]>;\n",
                     'config/manual-review/config.json': '{"reviewCopiesDir": "json"}',
@@ -145,7 +144,6 @@ describe(readRawRulesConfig.name, () => {
 
     it('reads a config with a code owner loader', async () => {
         const config = await readFrom({
-            'repo/package.json': '{"type": "module"}',
             'repo/manual-review.config.ts': 'export default {loadCodeOwners: () => ({})};\n',
         });
 
