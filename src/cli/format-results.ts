@@ -14,6 +14,15 @@ function formatMarkers(markers: ReadonlyArray<Readonly<MarkerLocation>>) {
     return markers.map((marker) => `${marker.path}:${marker.line}`);
 }
 
+function formatRulesConfigError(rulesConfigError: string | undefined) {
+    return rulesConfigError
+        ? [
+              rulesConfigError,
+              'Only review comments that use the default markers are found.',
+          ]
+        : [];
+}
+
 type RulesRun = SelectFrom<
     StartReviewResult,
     {
@@ -64,7 +73,7 @@ export type CliOutput = {
 };
 
 /**
- * The CLI output for `start`, `here`, and `reset`. A failed lookup or setup command is a warning,
+ * The CLI output for `start`, `here`, and `reset`. A failed lookup of earlier reviews is a warning,
  * since the review itself is set up.
  *
  * @category Internal
@@ -118,14 +127,6 @@ export function formatStartResult(result: Readonly<StartReviewResult>): CliOutpu
             ...(result.previousChangeRequests.lookupError
                 ? [
                       `Couldn't look up your earlier reviews: ${result.previousChangeRequests.lookupError}`,
-                  ]
-                : []),
-            ...(result.setupCommand && !result.setupCommand.isSuccess
-                ? [
-                      [
-                          `Setup command '${result.setupCommand.command}' failed:`,
-                          result.setupCommand.output.trim(),
-                      ].join('\n'),
                   ]
                 : []),
         ],
@@ -204,6 +205,7 @@ export function formatReviewState(
               ]
             : []),
         `${state.unreviewedFiles.length} file(s) left to read.`,
+        ...formatRulesConfigError(state.rulesConfigError),
         ...(state.unpostedMarkers.length
             ? [
                   'Unposted review comments:',
@@ -223,6 +225,7 @@ export function formatDiscarded(
 ) {
     return [
         `Discarded ${discarded.commits.length} reviewed commit(s).`,
+        ...formatRulesConfigError(discarded.rulesConfigError),
         ...(discarded.unpostedMarkers.length
             ? [
                   'Discarded unposted review comments:',

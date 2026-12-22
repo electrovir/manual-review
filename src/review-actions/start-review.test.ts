@@ -25,7 +25,7 @@ describe(startReview.name, () => {
                 'src/thing.ts': 'const thing = 2;\n',
                 'src/thing.test.ts': 'test thing\n',
             },
-            repoConfig: {
+            rulesConfig: {
                 ruleSets: [
                     defaultGenericRules,
                 ],
@@ -64,7 +64,7 @@ describe(startReview.name, () => {
                     reviewBranch: 'review__feature',
                     copyPath: realpathSync(
                         join(
-                            review.session.config.user.reviewCopiesDir,
+                            review.session.userConfig.reviewCopiesDir,
                             review.forge.repo.owner,
                             review.forge.repo.name,
                             '7',
@@ -108,7 +108,7 @@ describe(startReview.name, () => {
             assert.deepEquals(
                 {
                     reason: error.reason,
-                    copies: readdirSync(review.session.config.user.reviewCopiesDir),
+                    copies: readdirSync(review.session.userConfig.reviewCopiesDir),
                     reportedStates: review.reportedStates,
                 },
                 {
@@ -146,7 +146,7 @@ describe(startReview.name, () => {
         }
     });
 
-    it('runs the setup command and filters to the files the reviewer owns, unless asked for all', async () => {
+    it('filters to the files the reviewer owns, unless asked for all', async () => {
         const review = createReviewSession({
             baseFiles: {
                 'src/mine.ts': 'const mine = 1;\n',
@@ -156,8 +156,7 @@ describe(startReview.name, () => {
                 'src/mine.ts': 'const mine = 2;\n',
                 'src/theirs.ts': 'const theirs = 2;\n',
             },
-            repoConfig: {
-                setupCommand: 'echo setup-ran',
+            rulesConfig: {
                 loadCodeOwners() {
                     return {
                         'reviewer-person': ['src/mine.ts'],
@@ -178,12 +177,10 @@ describe(startReview.name, () => {
 
             assert.deepEquals(
                 {
-                    ownedSetup: owned.setupCommand?.output.trim(),
                     ownership: owned.codeOwnership,
                     allOwnership: all.codeOwnership,
                 },
                 {
-                    ownedSetup: 'setup-ran',
                     ownership: {
                         ownedFiles: ['src/mine.ts'],
                         hiddenFileCount: 1,
@@ -204,7 +201,7 @@ describe(startReview.name, () => {
             headFiles: {
                 'src/thing.ts': 'const thing = 2;\n',
             },
-            repoConfig: {
+            rulesConfig: {
                 ruleSets: [
                     {
                         name: 'test-set',
@@ -383,7 +380,7 @@ describe(startReview.name, () => {
             assert.deepEquals(
                 {
                     copyPath: result.copyPath,
-                    copies: readdirSync(review.session.config.user.reviewCopiesDir),
+                    copies: readdirSync(review.session.userConfig.reviewCopiesDir),
                     unreviewed: review.work.git.run([
                         'diff',
                         '--name-only',

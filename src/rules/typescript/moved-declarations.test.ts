@@ -1926,6 +1926,7 @@ export function summaryContent(value: string) {
             });
 
             const result = await runRules({
+                configPaths: [],
                 alwaysReview: [],
                 enabledOptInRules: [],
                 ownedFiles: undefined,

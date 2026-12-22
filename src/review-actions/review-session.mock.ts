@@ -8,8 +8,8 @@ import {changedFileShape, PullRequestState} from 'forge-adapter';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {type ManualReviewRepoConfig} from '../config/config-shapes.js';
-import {resolveRepoConfig, resolveUserConfig} from '../config/resolve-config.js';
+import {type ManualReviewRulesConfig} from '../config/config-shapes.js';
+import {resolveUserConfig} from '../config/resolve-config.js';
 import {createFakeSshConfig, type TestRepo} from '../git/test-repo.mock.js';
 import {FakeForge, fakeForgeUser} from '../review-posting/fake-forge.mock.js';
 import {createPullRequestRepos} from '../review-posting/pull-request-repos.mock.js';
@@ -31,12 +31,12 @@ export function createReviewSession({
     headFiles = {
         'src/thing.ts': 'const thing = 2;\n',
     },
-    repoConfig = {},
+    rulesConfig = {},
 }: Readonly<
     PartialWithUndefined<{
         baseFiles: Readonly<Record<string, string>>;
         headFiles: Readonly<Record<string, string>>;
-        repoConfig: Readonly<ManualReviewRepoConfig>;
+        rulesConfig: Readonly<ManualReviewRulesConfig>;
     }>
 > = {}) {
     const repos = createPullRequestRepos({
@@ -72,14 +72,16 @@ export function createReviewSession({
         reportedStates,
         session: {
             git: repos.work.git,
-            config: {
-                repo: resolveRepoConfig(repoConfig),
-                user: resolveUserConfig({
-                    rawUserConfig: {
-                        reviewCopiesDir,
-                    },
-                    defaultReviewCopiesDir: reviewCopiesDir,
-                }),
+            userConfig: resolveUserConfig({
+                rawUserConfig: {
+                    reviewCopiesDir,
+                },
+                defaultReviewCopiesDir: reviewCopiesDir,
+            }),
+            configOverrides: {
+                rulesConfig,
+                rulesConfigPath: undefined,
+                initConfigPath: undefined,
             },
             onReviewStateChange(state: Readonly<ReviewState>) {
                 reportedStates.push(state);

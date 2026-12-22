@@ -1,12 +1,13 @@
 import {extractErrorMessage, type PartialWithUndefined} from '@augment-vir/common';
-import {isAbsolute} from 'node:path';
+import {isAbsolute, resolve} from 'node:path';
 import {assertWrapValidShape} from 'object-shape-tester';
 import {ManualReviewError, ManualReviewErrorReason} from '../errors/manual-review.error.js';
 import {type RuleSet} from '../rules/rule-shapes.js';
 import {
     ConfigLayer,
     configLayerShapes,
-    type ManualReviewRepoConfig,
+    type ManualReviewInitConfig,
+    type ManualReviewRulesConfig,
     type ManualReviewUserConfig,
 } from './config-shapes.js';
 
@@ -21,11 +22,11 @@ export type WithoutNull<Config> = {
 };
 
 /**
- * A repo config with every default filled in.
+ * A rules config with every default filled in.
  *
  * @category Internal
  */
-export type ResolvedRepoConfig = WithoutNull<ManualReviewRepoConfig> & {
+export type ResolvedRulesConfig = WithoutNull<ManualReviewRulesConfig> & {
     ruleSets: RuleSet[];
     alwaysReview: string[];
     markerTriggers: string[];
@@ -56,7 +57,7 @@ export const headBranchPlaceholder = '{head}';
 export const reviewerPlaceholder = '{reviewer}';
 
 /**
- * The comment words used when the repo config sets no `markerTriggers`.
+ * The comment words used when the rules config sets no `markerTriggers`.
  *
  * @category Internal
  */
@@ -115,27 +116,52 @@ function assertUniqueRuleNames(ruleSets: ReadonlyArray<RuleSet>) {
 }
 
 /**
- * Validates the raw repo config, rejecting unknown keys, and fills in every default.
+ * Validates the raw init config, rejecting unknown keys, and makes its `rulesConfigPath` absolute.
+ *
+ * @category Internal
+ * @throws ManualReviewError for an invalid config.
+ */
+export function resolveInitConfig({
+    rawInitConfig,
+    initConfigDir,
+}: Readonly<{
+    rawInitConfig: unknown;
+    /** The folder holding the init config file, which its `rulesConfigPath` is relative to. */
+    initConfigDir: string;
+}>): WithoutNull<ManualReviewInitConfig> {
+    const initConfig = checkConfigShape({
+        config: rawInitConfig,
+        layer: ConfigLayer.Init,
+    });
+    return {
+        setupCommand: initConfig.setupCommand || undefined,
+        rulesConfigPath: initConfig.rulesConfigPath
+            ? resolve(initConfigDir, initConfig.rulesConfigPath)
+            : undefined,
+    };
+}
+
+/**
+ * Validates the raw rules config, rejecting unknown keys, and fills in every default.
  *
  * @category Internal
  * @throws ManualReviewError for an invalid config or two rules with the same name.
  */
-export function resolveRepoConfig(rawRepoConfig: unknown): ResolvedRepoConfig {
-    const repoConfig = checkConfigShape({
-        config: rawRepoConfig,
-        layer: ConfigLayer.Repo,
+export function resolveRulesConfig(rawRulesConfig: unknown): ResolvedRulesConfig {
+    const rulesConfig = checkConfigShape({
+        config: rawRulesConfig,
+        layer: ConfigLayer.Rules,
     });
-    const ruleSets = repoConfig.ruleSets || [];
+    const ruleSets = rulesConfig.ruleSets || [];
     assertUniqueRuleNames(ruleSets);
 
     return {
-        forge: repoConfig.forge || undefined,
-        loadCodeOwners: repoConfig.loadCodeOwners || undefined,
-        orderReviewCandidates: repoConfig.orderReviewCandidates || undefined,
+        forge: rulesConfig.forge || undefined,
+        loadCodeOwners: rulesConfig.loadCodeOwners || undefined,
+        orderReviewCandidates: rulesConfig.orderReviewCandidates || undefined,
         ruleSets,
-        alwaysReview: repoConfig.alwaysReview || [],
-        setupCommand: repoConfig.setupCommand || undefined,
-        markerTriggers: repoConfig.markerTriggers || [
+        alwaysReview: rulesConfig.alwaysReview || [],
+        markerTriggers: rulesConfig.markerTriggers || [
             ...defaultMarkerTriggers,
         ],
     };

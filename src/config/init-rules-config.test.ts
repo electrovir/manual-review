@@ -6,8 +6,8 @@ import {join} from 'node:path';
 import {ManualReviewError} from '../errors/manual-review.error.js';
 import {createTestRepo} from '../git/test-repo.mock.js';
 import {ensurePullRequestCopy} from '../review-copies/review-copies.js';
-import {initRepoConfig} from './init-repo-config.js';
-import {findRepoConfigPath} from './read-raw-configs.js';
+import {initRulesConfig} from './init-rules-config.js';
+import {findCheckoutConfigPath, rulesConfigBaseName} from './read-raw-configs.js';
 
 async function withRepoDir(test: (repoDir: string) => Promise<void>) {
     const repoDir = mkdtempSync(join(tmpdir(), 'manual-review-init-test-'));
@@ -21,21 +21,24 @@ async function withRepoDir(test: (repoDir: string) => Promise<void>) {
     }
 }
 
-describe(initRepoConfig.name, () => {
+describe(initRulesConfig.name, () => {
     it('writes a config that discovery finds', async () => {
         await withRepoDir(async (repoDir) => {
-            const configPath = await initRepoConfig({
+            const rulesConfigPath = await initRulesConfig({
                 repoDir,
             });
 
             assert.deepEquals(
                 {
-                    configPath,
-                    foundPath: await findRepoConfigPath(repoDir),
+                    rulesConfigPath,
+                    foundPath: await findCheckoutConfigPath({
+                        repoDir,
+                        baseName: rulesConfigBaseName,
+                    }),
                 },
                 {
-                    configPath: join(repoDir, 'configs', 'manual-review.config.ts'),
-                    foundPath: configPath,
+                    rulesConfigPath: join(repoDir, 'configs', 'manual-review.config.ts'),
+                    foundPath: rulesConfigPath,
                 },
             );
         });
@@ -47,7 +50,7 @@ describe(initRepoConfig.name, () => {
             mkdirSync(join(repoDir, 'configs'));
 
             await assert.throws(
-                initRepoConfig({
+                initRulesConfig({
                     repoDir,
                 }),
                 {
@@ -59,36 +62,36 @@ describe(initRepoConfig.name, () => {
 
     it('writes to a given path, which needs a code extension', async () => {
         await withRepoDir(async (repoDir) => {
-            const configPath = await initRepoConfig({
+            const rulesConfigPath = await initRulesConfig({
                 repoDir,
-                configPath: join(repoDir, 'review.config.mjs'),
+                rulesConfigPath: join(repoDir, 'review.config.mjs'),
             });
             await assert.throws(
-                initRepoConfig({
+                initRulesConfig({
                     repoDir,
-                    configPath: join(repoDir, 'review.config.json'),
+                    rulesConfigPath: join(repoDir, 'review.config.json'),
                 }),
                 {
                     matchMessage: 'needs a .ts, .mts, .js, or .mjs extension',
                 },
             );
 
-            assert.strictEquals(configPath, join(repoDir, 'review.config.mjs'));
+            assert.strictEquals(rulesConfigPath, join(repoDir, 'review.config.mjs'));
         });
     });
 
     it('refuses to overwrite a file at the given path', async () => {
         await withRepoDir(async (repoDir) => {
-            const configPath = join(repoDir, 'review.config.ts');
-            writeFileSync(configPath, '');
+            const rulesConfigPath = join(repoDir, 'review.config.ts');
+            writeFileSync(rulesConfigPath, '');
 
             await assert.throws(
-                initRepoConfig({
+                initRulesConfig({
                     repoDir,
-                    configPath,
+                    rulesConfigPath,
                 }),
                 {
-                    matchMessage: `This repo already has a manual-review config: ${configPath}`,
+                    matchMessage: `This repo already has a manual-review config: ${rulesConfigPath}`,
                 },
             );
         });
@@ -112,7 +115,7 @@ describe(initRepoConfig.name, () => {
             });
 
             await assert.throws(
-                initRepoConfig({
+                initRulesConfig({
                     repoDir: copyPath,
                 }),
                 {

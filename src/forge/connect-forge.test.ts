@@ -18,7 +18,9 @@ describe(connectForge.name, () => {
             const connection = await connectForge({
                 repoDir: review.work.dir,
                 forge: review.forge,
-                configForgeType: undefined,
+                loadConfigForgeType() {
+                    return Promise.resolve(undefined);
+                },
             });
 
             assert.deepEquals(
@@ -50,11 +52,13 @@ describe(connectForge.name, () => {
                 connectForge({
                     repoDir: repo.dir,
                     forge: undefined,
-                    configForgeType: undefined,
+                    loadConfigForgeType() {
+                        return Promise.resolve(undefined);
+                    },
                 }),
                 {
                     matchConstructor: ManualReviewError,
-                    matchMessage: "Set 'forge' in the repo config.",
+                    matchMessage: "Set 'forge' in the rules config.",
                 },
             );
         } finally {
@@ -76,7 +80,9 @@ describe(connectForge.name, () => {
                 connectForge({
                     repoDir: repo.dir,
                     forge: undefined,
-                    configForgeType: ForgeType.Github,
+                    loadConfigForgeType() {
+                        return Promise.resolve(ForgeType.Github);
+                    },
                 }),
                 {
                     matchConstructor: ForgeAuthError,

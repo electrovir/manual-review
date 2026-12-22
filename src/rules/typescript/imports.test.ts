@@ -45,11 +45,13 @@ describe(importsRule.name, () => {
             };
 
             await runRules({
+                configPaths: [],
                 ...runParams,
                 enabledOptInRules: [],
             });
             const logWhenOff = repo.log();
             await runRules({
+                configPaths: [],
                 ...runParams,
                 enabledOptInRules: [
                     importsRule.name,

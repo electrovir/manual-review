@@ -1,9 +1,21 @@
-import {type PartialWithUndefined} from '@augment-vir/common';
+import {extractErrorMessage, type PartialWithUndefined, type SelectFrom} from '@augment-vir/common';
 import {type GitForge, type HostGitForge} from 'forge-adapter';
 import {homedir} from 'node:os';
-import {type ManualReviewRepoConfig, type ManualReviewUserConfig} from '../config/config-shapes.js';
-import {getUserDirs, readRawRepoConfig, readRawUserConfig} from '../config/read-raw-configs.js';
-import {resolveRepoConfig, resolveUserConfig} from '../config/resolve-config.js';
+import {
+    type ManualReviewRulesConfig,
+    type ManualReviewUserConfig,
+} from '../config/config-shapes.js';
+import {
+    getUserDirs,
+    readRawInitConfig,
+    readRawRulesConfig,
+    readRawUserConfig,
+} from '../config/read-raw-configs.js';
+import {
+    resolveInitConfig,
+    resolveRulesConfig,
+    resolveUserConfig,
+} from '../config/resolve-config.js';
 import {connectForge} from '../forge/connect-forge.js';
 import {openRepoRoot} from '../git/repo-git.js';
 import {openPullRequestRepo} from '../review-copies/review-copies.js';
@@ -22,12 +34,20 @@ export type ManualReviewOptions = PartialWithUndefined<{
      * @default process.cwd()
      */
     repoDir: string;
-    /** The repo config. When given, no repo config file is read. */
-    repoConfig: Readonly<ManualReviewRepoConfig>;
+    /** The rules config. When given, no rules config file is read. */
+    rulesConfig: Readonly<ManualReviewRulesConfig>;
     /** The user config. When given, no user config file is read. */
     userConfig: Readonly<ManualReviewUserConfig>;
-    /** The repo config file, instead of looking in `configs/` and the repo root. */
-    repoConfigPath: string;
+    /**
+     * The rules config file, instead of the init config's `rulesConfigPath` or looking in
+     * `configs/` and the repo root. A relative path is looked up in the checkout being reviewed.
+     */
+    rulesConfigPath: string;
+    /**
+     * The init config file, instead of looking for `manual-review-init.config.json` in `configs/`
+     * and the repo root. A relative path is looked up in the checkout being reviewed.
+     */
+    initConfigPath: string;
     /** The user config file, instead of looking in `$XDG_CONFIG_HOME/manual-review`. */
     userConfigPath: string;
     /**
@@ -38,7 +58,7 @@ export type ManualReviewOptions = PartialWithUndefined<{
     /**
      * An already authenticated forge, such as one an app holds for its own use. It's rebound to the
      * reviewed repo with `forRepo`, so a forge for the whole host works. When given, no forge CLI
-     * login is borrowed and the repo config's `forge` is ignored.
+     * login is borrowed and the rules config's `forge` is ignored.
      */
     forge: Readonly<GitForge | HostGitForge>;
     /** Called each time a review's state changes, such as to show reviews in progress in an app. */
@@ -46,16 +66,72 @@ export type ManualReviewOptions = PartialWithUndefined<{
 }>;
 
 /**
- * Finds the repo root and loads its config. With `pullRequestUrl`, the repo is the one that pull
- * request is in, cloned when `repoDir` isn't a checkout of it.
+ * Reads and resolves the init config in `repoDir`.
+ *
+ * @category Internal
+ */
+export async function loadInitConfig(location: Parameters<typeof readRawInitConfig>[0]) {
+    return resolveInitConfig(await readRawInitConfig(location));
+}
+
+/**
+ * Reads and resolves the rules config in `repoDir` from `rulesConfigPath`, else from where the init
+ * config says, else from the default paths. A given `rulesConfig` is used instead of any file.
+ *
+ * @category Internal
+ */
+export async function loadRulesConfig({
+    rulesConfig,
+    rulesConfigPath,
+    ...location
+}: Readonly<
+    Parameters<typeof readRawInitConfig>[0] &
+        SelectFrom<ManualReviewOptions, {rulesConfig: true; rulesConfigPath: true}>
+>) {
+    return resolveRulesConfig(
+        await readRawRulesConfig({
+            ...location,
+            rulesConfig,
+            rulesConfigPath: rulesConfig
+                ? undefined
+                : rulesConfigPath || (await loadInitConfig(location)).rulesConfigPath,
+        }),
+    );
+}
+
+/**
+ * Same as {@link loadRulesConfig}, but a config that fails to load gives the default one along with
+ * the `loadError`. For what must work on a review whose setup failed, which often leaves its rules
+ * config unable to load.
+ *
+ * @category Internal
+ */
+export async function loadRulesConfigOrDefault(location: Parameters<typeof loadRulesConfig>[0]) {
+    try {
+        return {
+            rulesConfig: await loadRulesConfig(location),
+            loadError: undefined,
+        };
+    } catch (error) {
+        return {
+            rulesConfig: resolveRulesConfig({}),
+            loadError: extractErrorMessage(error),
+        };
+    }
+}
+
+/**
+ * Finds the repo root and loads the user config. With `pullRequestUrl`, the repo is the one that
+ * pull request is in, cloned when `repoDir` isn't a checkout of it.
  *
  * @category Internal
  */
 export async function loadSession({
     repoDir,
-    repoConfig,
+    rulesConfig,
     userConfig,
-    repoConfigPath,
+    rulesConfigPath,
+    initConfigPath,
     userConfigPath,
     reviewCopiesDir,
     onReviewStateChange,
@@ -65,7 +141,7 @@ export async function loadSession({
         env: process.env,
         homeDir: homedir(),
     });
-    const user = resolveUserConfig({
+    const resolvedUserConfig = resolveUserConfig({
         rawUserConfig: await readRawUserConfig({
             userDirs,
             userConfig,
@@ -79,20 +155,20 @@ export async function loadSession({
         ? await openPullRequestRepo({
               pullRequestUrl,
               dir,
-              reviewCopiesDir: user.reviewCopiesDir,
+              reviewCopiesDir: resolvedUserConfig.reviewCopiesDir,
           })
         : openRepoRoot(dir);
     return {
         git,
-        config: {
-            repo: resolveRepoConfig(
-                await readRawRepoConfig({
-                    repoDir: git.repoDir,
-                    repoConfig,
-                    repoConfigPath,
-                }),
-            ),
-            user,
+        userConfig: resolvedUserConfig,
+        /**
+         * The rules config isn't loaded here, since each review has its own: the one in its
+         * checkout, as its pull request has it. Only these take priority over that.
+         */
+        configOverrides: {
+            rulesConfig,
+            rulesConfigPath,
+            initConfigPath,
         },
         onReviewStateChange,
     };
@@ -113,7 +189,16 @@ export async function loadForgeSession({
     const connection = await connectForge({
         repoDir: session.git.repoDir,
         forge,
-        configForgeType: session.config.repo.forge,
+        async loadConfigForgeType() {
+            return (
+                await loadRulesConfig({
+                    ...session.configOverrides,
+                    repoDir: session.git.repoDir,
+                    /** The override paths may only exist in the pull request. */
+                    isMissingAllowed: true,
+                })
+            ).forge;
+        },
     });
     return {
         ...session,
@@ -123,7 +208,7 @@ export async function loadForgeSession({
 }
 
 /**
- * The repo and its resolved config, loaded once per `ManualReview`.
+ * The repo, the user config, and where rules configs come from, loaded once per `ManualReview`.
  *
  * @category Internal
  */

@@ -10,6 +10,7 @@ import {RulePhase, type Rule, type RuleSet} from './rule-shapes.js';
 import {runRules} from './run-rules.js';
 
 const baseParams = {
+    configPaths: [],
     alwaysReview: [],
     enabledOptInRules: [],
     ownedFiles: undefined,
@@ -637,7 +638,46 @@ describe(runRules.name, () => {
         }
     });
 
-    it('leaves every repo config change up for review, even for a rule that commits everything', async () => {
+    it('leaves init configs and configs at other paths up for review', async () => {
+        const {repo, reviewBase} = createRepoWithBase();
+        try {
+            repo.write({
+                'configs/manual-review-init.config.json': '{"setupCommand": "true"}\n',
+                'tools/review.ts': 'export default {};\n',
+                'src/app.ts': 'export const app = 2;\n',
+            });
+
+            await runRules({
+                ...baseParams,
+                git: repo.git,
+                reviewBase,
+                configPaths: [
+                    'tools/review.ts',
+                    '/outside/the/repo.ts',
+                ],
+                ruleSets: [
+                    toRuleSet([
+                        createWholeFileRule({
+                            name: 'test/everything',
+                            commitMessage: 'Commit everything',
+                            pathspecs: [
+                                '*',
+                            ],
+                        }),
+                    ]),
+                ],
+            });
+
+            assert.deepEquals(repo.statusShort(), [
+                ' M configs/manual-review-init.config.json',
+                ' M tools/review.ts',
+            ]);
+        } finally {
+            repo.cleanup();
+        }
+    });
+
+    it('leaves every rules config change up for review, even for a rule that commits everything', async () => {
         const {repo} = createRepoWithBase();
         try {
             repo.write({
@@ -681,7 +721,7 @@ describe(runRules.name, () => {
                 {
                     log: [
                         'Create new files empty',
-                        'Put the repo config back up for review',
+                        'Put the config files back up for review',
                         'Commit everything',
                         'Commit files owned by others',
                         'add config',

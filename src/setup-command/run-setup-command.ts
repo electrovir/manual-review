@@ -1,29 +1,34 @@
 import {spawn} from 'node:child_process';
+import {ManualReviewError, ManualReviewErrorReason} from '../errors/manual-review.error.js';
 
 /**
- * What the repo's `setupCommand` did.
+ * Runs the init config's `setupCommand` through the shell in `repoDir`.
  *
  * @category Internal
- */
-export type SetupCommandResult = {
-    command: string;
-    isSuccess: boolean;
-    /** Its stdout and stderr, interleaved as written. */
-    output: string;
-};
-
-/**
- * Runs the repo config's `setupCommand` through the shell in `repoDir`. Never rejects: a failure,
- * including one to start the shell, is in the result, since a failed setup doesn't undo a review.
- *
- * @category Internal
+ * @throws ManualReviewError with the command's output when it fails, or fails to start.
  */
 export async function runSetupCommand({
     command,
     repoDir,
-}: Readonly<{command: string; repoDir: string}>): Promise<SetupCommandResult> {
-    return await new Promise((resolve) => {
+}: Readonly<{command: string; repoDir: string}>) {
+    await new Promise<void>((resolve, reject) => {
         const chunks: string[] = [];
+
+        function rejectWith(lastLine: string) {
+            reject(
+                new ManualReviewError({
+                    message: [
+                        `Setup command '${command}' failed:`,
+                        chunks.join('').trim(),
+                        lastLine,
+                    ]
+                        .filter(Boolean)
+                        .join('\n'),
+                    reason: ManualReviewErrorReason.SetupFailed,
+                }),
+            );
+        }
+
         const child = spawn(command, {
             cwd: repoDir,
             shell: true,
@@ -36,21 +41,14 @@ export async function runSetupCommand({
         child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk.toString()));
         child.stderr.on('data', (chunk: Buffer) => chunks.push(chunk.toString()));
         child.on('error', (error) => {
-            resolve({
-                command,
-                isSuccess: false,
-                output: [
-                    ...chunks,
-                    error.message,
-                ].join(''),
-            });
+            rejectWith(error.message);
         });
-        child.on('close', (exitCode) => {
-            resolve({
-                command,
-                isSuccess: exitCode === 0,
-                output: chunks.join(''),
-            });
+        child.on('close', (exitCode, signal) => {
+            if (exitCode === 0) {
+                resolve();
+            } else {
+                rejectWith(signal ? `Stopped by ${signal}.` : `Exit code ${exitCode}.`);
+            }
         });
     });
 }

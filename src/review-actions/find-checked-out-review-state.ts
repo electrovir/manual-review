@@ -1,9 +1,9 @@
 import {listChangedFiles} from '../git/file-state.js';
 import {findUnpostedMarkers} from '../markers/unposted-markers.js';
 import {readReviewNote, ReviewNote} from '../review-branch/review-notes.js';
-import {type ManualReviewForgeSession} from '../session/load-session.js';
+import {loadRulesConfigOrDefault, type ManualReviewForgeSession} from '../session/load-session.js';
 import {findCheckedOutReview} from './find-checked-out-review.js';
-import {findCodeOwnership} from './run-review-rules.js';
+import {findCodeOwnership} from './find-code-ownership.js';
 
 /**
  * Where the checked-out review stands, or `undefined` when no review is checked out.
@@ -21,6 +21,7 @@ export async function findCheckedOutReviewState({
         pullRequest,
         reviewBase,
         reviewedHead,
+        {rulesConfig, loadError},
     ] = await Promise.all([
         session.forge.getPullRequest({
             headBranch: review.headBranch,
@@ -35,6 +36,10 @@ export async function findCheckedOutReviewState({
             note: ReviewNote.ReviewedHead,
             headBranch: review.headBranch,
         }),
+        loadRulesConfigOrDefault({
+            ...session.configOverrides,
+            repoDir: review.git.repoDir,
+        }),
     ]);
     return {
         headBranch: review.headBranch,
@@ -44,11 +49,16 @@ export async function findCheckedOutReviewState({
         pullRequest,
         /** The pull request head the reviewer is reading. */
         reviewedHead,
+        /**
+         * Why the review's rules config didn't load, if it didn't. Then `unpostedMarkers` only has
+         * comments that use the default markers, and `codeOwnership` ignores `loadCodeOwners`.
+         */
+        rulesConfigError: loadError,
         unpostedMarkers: reviewedHead
             ? findUnpostedMarkers({
                   git: review.git,
                   reviewedHead,
-                  markerTriggers: session.config.repo.markerTriggers,
+                  markerTriggers: rulesConfig.markerTriggers,
               })
             : [],
         unreviewedFiles: listChangedFiles({
@@ -59,7 +69,8 @@ export async function findCheckedOutReviewState({
         codeOwnership:
             pullRequest && reviewBase && reviewedHead
                 ? await findCodeOwnership({
-                      session,
+                      loadCodeOwners: rulesConfig.loadCodeOwners,
+                      reviewerName: session.reviewerName,
                       git: review.git,
                       pullRequest,
                       reviewBase,

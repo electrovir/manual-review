@@ -6,8 +6,8 @@ import {
     groupArrayBy,
     removeDuplicates,
 } from '@augment-vir/common';
-import {join} from 'node:path';
-import {repoConfigBaseName, repoConfigDirs} from '../config/read-raw-configs.js';
+import {join, relative, resolve, sep} from 'node:path';
+import {configDirs, initConfigBaseName, rulesConfigBaseName} from '../config/read-raw-configs.js';
 import {ManualReviewError, ManualReviewErrorReason} from '../errors/manual-review.error.js';
 import {commitStaged, reviewedTrailer} from '../git/commit-staged.js';
 import {toExcludePathspecs} from '../git/file-state.js';
@@ -99,9 +99,21 @@ const isPhaseRepeated: Readonly<Record<RulePhase, boolean>> = {
     [RulePhase.Final]: false,
 };
 
-const repoConfigPathspecs = repoConfigDirs.map(
-    (dir) => `:(glob)${join(dir, repoConfigBaseName)}.*`,
-);
+const defaultConfigPathspecs = [
+    initConfigBaseName,
+    rulesConfigBaseName,
+].flatMap((baseName) => configDirs.map((dir) => `:(glob)${join(dir, baseName)}.*`));
+
+/** Leaves out paths outside the repo, which git rejects as pathspecs. */
+function toConfigPathspecs({
+    repoDir,
+    configPaths,
+}: Readonly<{repoDir: string; configPaths: ReadonlyArray<string>}>) {
+    return configPaths
+        .map((configPath) => relative(repoDir, resolve(repoDir, configPath)))
+        .filter((configPath) => !configPath.startsWith(`..${sep}`))
+        .map((configPath) => `:(literal)${configPath}`);
+}
 
 function listCommitsSince(git: RepoGit, startSha: string) {
     return git
@@ -393,6 +405,7 @@ function groupCommitsByRule(commitLog: CommitLog) {
 export async function runRules({
     git,
     reviewBase,
+    configPaths,
     ruleSets,
     alwaysReview,
     enabledOptInRules,
@@ -400,6 +413,11 @@ export async function runRules({
 }: Readonly<{
     git: RepoGit;
     reviewBase: string;
+    /**
+     * Config files kept somewhere other than the default paths, relative to the repo root or
+     * absolute. No rule commits a config file away.
+     */
+    configPaths: ReadonlyArray<string>;
     ruleSets: ReadonlyArray<RuleSet>;
     alwaysReview: ReadonlyArray<string>;
     enabledOptInRules: ReadonlyArray<string>;
@@ -451,24 +469,28 @@ export async function runRules({
         state,
     });
     /**
-     * The pull request's own config can add rules, so whatever a rule committed of the repo config
-     * goes back up for review.
+     * The pull request's own configs can add rules and run commands, so whatever a rule committed
+     * of them goes back up for review.
      */
     git.run([
         'reset',
         '--quiet',
         startSha,
         '--',
-        ...repoConfigPathspecs,
+        ...defaultConfigPathspecs,
+        ...toConfigPathspecs({
+            repoDir: git.repoDir,
+            configPaths,
+        }),
     ]);
     const commitLog = [
         ...passesRun.commits,
         ...finalRun.commits,
         ...toCoreCommitLog({
-            ruleName: 'core/repo-config',
+            ruleName: 'core/configs',
             commitSha: commitStaged({
                 git,
-                message: 'Put the repo config back up for review',
+                message: 'Put the config files back up for review',
             }),
         }),
         ...toCoreCommitLog({

@@ -17,11 +17,12 @@ describe(readReviewProgress.name, () => {
                 await readReviewProgress({
                     git: review.work.git,
                     headBranch: 'feature',
-                    markerTriggers: review.session.config.repo.markerTriggers,
+                    configOverrides: review.session.configOverrides,
                 }),
                 {
                     commits: [],
                     unpostedMarkers: [],
+                    rulesConfigError: undefined,
                 },
             );
         } finally {
@@ -35,7 +36,7 @@ describe(readReviewProgress.name, () => {
                 'src/thing.ts': 'const thing = 2;\n',
                 'src/thing.test.ts': 'test thing\n',
             },
-            repoConfig: {
+            rulesConfig: {
                 ruleSets: [
                     defaultGenericRules,
                 ],
@@ -54,7 +55,7 @@ describe(readReviewProgress.name, () => {
                     await readReviewProgress({
                         git: copyGit,
                         headBranch: 'feature',
-                        markerTriggers: review.session.config.repo.markerTriggers,
+                        configOverrides: review.session.configOverrides,
                     })
                 ).commits.map((commit) => commit.replace(/^\w+ /, '')),
                 [

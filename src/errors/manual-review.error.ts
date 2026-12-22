@@ -27,6 +27,8 @@ export enum ManualReviewErrorReason {
     RuleFailed = 'rule-failed',
     /** The review to post changed after it was previewed. */
     PreviewOutdated = 'preview-outdated',
+    /** The init config's `setupCommand` failed. */
+    SetupFailed = 'setup-failed',
 }
 
 /**
@@ -47,6 +49,7 @@ export const manualReviewExitCodes: Readonly<Record<ManualReviewErrorReason, num
     [ManualReviewErrorReason.InvalidVerdict]: 10,
     [ManualReviewErrorReason.InsideReviewCopy]: 11,
     [ManualReviewErrorReason.PreviewOutdated]: 12,
+    [ManualReviewErrorReason.SetupFailed]: 13,
 };
 
 /**

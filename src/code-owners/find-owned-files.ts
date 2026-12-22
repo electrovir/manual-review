@@ -38,7 +38,7 @@ async function loadCodeOwnerFiles({
         );
     } catch (error) {
         throw new ManualReviewError({
-            message: `The repo config's loadCodeOwners failed: ${extractErrorMessage(error)}`,
+            message: `The rules config's loadCodeOwners failed: ${extractErrorMessage(error)}`,
             reason: ManualReviewErrorReason.Usage,
             cause: error,
         });
@@ -48,7 +48,7 @@ async function loadCodeOwnerFiles({
 /**
  * The changed files the reviewer code-owns, or `undefined` when nothing says what they own, so
  * every file is theirs to review, which is also the answer when they own none. Ownership comes from
- * the repo config's `loadCodeOwners` when set, otherwise from the code-owners block that
+ * the rules config's `loadCodeOwners` when set, otherwise from the code-owners block that
  * pull-request-vir writes into the PR description. A rename is owned when either of its paths is,
  * and then both paths are returned.
  *

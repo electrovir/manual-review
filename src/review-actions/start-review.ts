@@ -1,5 +1,8 @@
+import {check} from '@augment-vir/assert';
 import {type PartialWithUndefined} from '@augment-vir/common';
 import {type PullRequest} from 'forge-adapter';
+import {readRawRulesConfig} from '../config/read-raw-configs.js';
+import {resolveRulesConfig} from '../config/resolve-config.js';
 import {ManualReviewError, ManualReviewErrorReason} from '../errors/manual-review.error.js';
 import {RepoGit} from '../git/repo-git.js';
 import {assertWorkingTreeMatches} from '../git/working-tree.js';
@@ -17,9 +20,15 @@ import {
 } from '../review-copies/review-copies.js';
 import {findNextPullRequest} from '../review-selection/pick-next-pull-request.js';
 import {createReviewStateReporter, ReviewStatus} from '../review-state/review-state.js';
-import {type ManualReviewForgeSession} from '../session/load-session.js';
+import {runRules} from '../rules/run-rules.js';
+import {
+    loadInitConfig,
+    loadRulesConfig,
+    type ManualReviewForgeSession,
+} from '../session/load-session.js';
 import {runSetupCommand} from '../setup-command/run-setup-command.js';
 import {requireCheckedOutReview} from './find-checked-out-review.js';
+import {findCodeOwnership} from './find-code-ownership.js';
 import {
     assertReviewablePullRequest,
     getPullRequestById,
@@ -28,7 +37,6 @@ import {
     type PullRequestId,
 } from './pull-request-lookup.js';
 import {assertNoUnpostedMarkers, readReviewProgress} from './review-progress.js';
-import {findCodeOwnership, runSessionRules} from './run-review-rules.js';
 
 /**
  * Options shared by `ManualReview.start` and `ManualReview.startHere`.
@@ -64,7 +72,7 @@ async function startReviewIn({
     }
 >) {
     assertReviewablePullRequest(pullRequest);
-    const template = session.config.user.branchNameTemplate;
+    const template = session.userConfig.branchNameTemplate;
     const reviewBranch = buildReviewBranchName({
         template,
         reviewerName: session.reviewerName,
@@ -81,6 +89,10 @@ async function startReviewIn({
         });
     }
 
+    const configLocation = {
+        ...session.configOverrides,
+        repoDir: git.repoDir,
+    };
     const currentBranch = git.currentBranch();
     const checkedOutReviewHead = currentBranch
         ? findReviewedHeadBranch({
@@ -93,7 +105,7 @@ async function startReviewIn({
         await assertNoUnpostedMarkers({
             git,
             headBranch: checkedOutReviewHead,
-            markerTriggers: session.config.repo.markerTriggers,
+            configOverrides: session.configOverrides,
         });
     }
 
@@ -121,6 +133,29 @@ async function startReviewIn({
             headSha: branchSetup.reviewedHead,
             isPending: true,
         });
+        /**
+         * Read separately from the rules config, which may not load until the setup command has
+         * installed what it imports.
+         */
+        const initConfig = await loadInitConfig(configLocation);
+        if (initConfig.setupCommand) {
+            await runSetupCommand({
+                command: initConfig.setupCommand,
+                repoDir: git.repoDir,
+            });
+            /** Before any rule, which could commit what the command changed as already reviewed. */
+            await assertWorkingTreeMatches({
+                git,
+                expected: branchSetup.reviewedHead,
+            });
+        }
+        const rulesConfigPath = configLocation.rulesConfigPath || initConfig.rulesConfigPath;
+        const rulesConfig = resolveRulesConfig(
+            await readRawRulesConfig({
+                ...configLocation,
+                rulesConfigPath,
+            }),
+        );
 
         const previousChangeRequestsPromise = findPreviousChangeRequests({
             forge: session.forge,
@@ -130,33 +165,25 @@ async function startReviewIn({
         const codeOwnership = includeAllFiles
             ? undefined
             : await findCodeOwnership({
-                  session,
+                  loadCodeOwners: rulesConfig.loadCodeOwners,
+                  reviewerName: session.reviewerName,
                   git,
                   pullRequest,
                   reviewBase: branchSetup.reviewBase,
                   reviewedHead: branchSetup.reviewedHead,
               });
-        /** The setup command runs alongside the rules, and both finish before the tree is checked. */
-        const [
-            rules,
-            setupCommand,
-        ] = await Promise.allSettled([
-            runSessionRules({
-                session,
-                git,
-                reviewBase: branchSetup.reviewBase,
-                ownedFiles: codeOwnership?.ownedFiles,
-            }),
-            session.config.repo.setupCommand
-                ? runSetupCommand({
-                      command: session.config.repo.setupCommand,
-                      repoDir: git.repoDir,
-                  })
-                : undefined,
-        ]);
-        if (rules.status === 'rejected') {
-            throw rules.reason;
-        }
+        const rules = await runRules({
+            git,
+            reviewBase: branchSetup.reviewBase,
+            configPaths: [
+                configLocation.initConfigPath,
+                rulesConfigPath,
+            ].filter(check.isTruthy),
+            ruleSets: rulesConfig.ruleSets,
+            alwaysReview: rulesConfig.alwaysReview,
+            enabledOptInRules: session.userConfig.enabledOptInRules,
+            ownedFiles: codeOwnership?.ownedFiles,
+        });
         await assertWorkingTreeMatches({
             git,
             expected: branchSetup.reviewedHead,
@@ -173,11 +200,9 @@ async function startReviewIn({
             reviewBranch,
             copyPath,
             branchSetup,
-            ...rules.value,
+            ...rules,
             codeOwnership,
             previousChangeRequests: await previousChangeRequestsPromise,
-            /* c8 ignore next: `runSetupCommand` never rejects, so its rejected branch can't happen. */
-            setupCommand: setupCommand.status === 'fulfilled' ? setupCommand.value : undefined,
             stateReportErrors: reporter.errors,
         };
     } catch (error) {
@@ -221,7 +246,7 @@ async function startReviewInCopy({
     const isCheckedOutHere =
         session.git.currentBranch() ===
         buildReviewBranchName({
-            template: session.config.user.branchNameTemplate,
+            template: session.userConfig.branchNameTemplate,
             reviewerName: session.reviewerName,
             headBranch: pullRequest.headBranch,
         });
@@ -238,7 +263,7 @@ async function startReviewInCopy({
 
     const copyPath = await ensurePullRequestCopy({
         git: session.git,
-        reviewCopiesDir: session.config.user.reviewCopiesDir,
+        reviewCopiesDir: session.userConfig.reviewCopiesDir,
         owner: pullRequest.baseRepo.owner,
         repoName: pullRequest.baseRepo.name,
         pullRequestNumber: pullRequest.number,
@@ -305,7 +330,14 @@ export async function startNextReview({
         forge: session.forge,
         reviewerName: session.reviewerName,
         skipPullRequestNumber,
-        orderReviewCandidates: session.config.repo.orderReviewCandidates,
+        orderReviewCandidates: (
+            await loadRulesConfig({
+                ...session.configOverrides,
+                repoDir: session.git.repoDir,
+                /** The override paths may only exist in the pull request. */
+                isMissingAllowed: true,
+            })
+        ).orderReviewCandidates,
     });
     if (!pullRequest) {
         throw new ManualReviewError({
@@ -338,7 +370,7 @@ export async function startReviewHere({
         });
     } else if (
         findReviewedHeadBranch({
-            template: session.config.user.branchNameTemplate,
+            template: session.userConfig.branchNameTemplate,
             reviewerName: session.reviewerName,
             branchName: headBranch,
         })
@@ -377,7 +409,7 @@ export async function resetReview({
     const discarded = await readReviewProgress({
         git: review.git,
         headBranch: review.headBranch,
-        markerTriggers: session.config.repo.markerTriggers,
+        configOverrides: session.configOverrides,
     });
     return {
         ...(await startReviewIn({

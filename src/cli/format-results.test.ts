@@ -33,7 +33,6 @@ function createStartResult(overrides: Readonly<PartialDeep<StartReviewResult>> =
         previousChangeRequests: {
             reviewUrls: [],
         },
-        setupCommand: undefined,
         ...overrides,
     } satisfies PartialDeep<StartReviewResult> as unknown as StartReviewResult;
 }
@@ -58,7 +57,7 @@ describe(formatStartResult.name, () => {
         });
     });
 
-    it('lists everything that happened, and warns about a failed setup', () => {
+    it('lists everything that happened', () => {
         assert.deepEquals(
             formatStartResult(
                 createStartResult({
@@ -91,11 +90,6 @@ describe(formatStartResult.name, () => {
                     previousChangeRequests: {
                         reviewUrls: ['https://forge.example.test/review/1'],
                     },
-                    setupCommand: {
-                        command: 'npm ci',
-                        isSuccess: false,
-                        output: 'boom\n',
-                    },
                 }),
             ),
             {
@@ -115,9 +109,7 @@ describe(formatStartResult.name, () => {
                     'You requested changes before:',
                     '    https://forge.example.test/review/1',
                 ].join('\n'),
-                warnings: [
-                    "Setup command 'npm ci' failed:\nboom",
-                ],
+                warnings: [],
             },
         );
     });
@@ -143,16 +135,11 @@ describe(formatStartResult.name, () => {
         );
     });
 
-    it('explains an undone full stage and ignores a successful setup command', () => {
+    it('explains an undone full stage', () => {
         assert.deepEquals(
             formatStartResult(
                 createStartResult({
                     isFullStageUndone: true,
-                    setupCommand: {
-                        command: 'npm ci',
-                        isSuccess: true,
-                        output: '',
-                    },
                 }),
             ),
             {
@@ -364,6 +351,22 @@ describe(formatReviewState.name, () => {
         );
     });
 
+    it("says when the review's rules config did not load", () => {
+        assert.strictEquals(
+            formatReviewState(
+                createReviewState({
+                    rulesConfigError: 'Failed to load the rules config: broken',
+                }),
+            ),
+            [
+                reviewingLine,
+                '1 file(s) left to read.',
+                'Failed to load the rules config: broken',
+                'Only review comments that use the default markers are found.',
+            ].join('\n'),
+        );
+    });
+
     it('notes a review whose pull request is gone', () => {
         assert.strictEquals(
             formatReviewState(
@@ -394,10 +397,12 @@ describe(formatDiscarded.name, () => {
                             line: 4,
                         },
                     ],
+                    rulesConfigError: undefined,
                 }),
                 formatDiscarded({
                     commits: [],
                     unpostedMarkers: [],
+                    rulesConfigError: undefined,
                 }),
             ],
             [

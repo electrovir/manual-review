@@ -42,7 +42,7 @@ export type RuleContext = {
      */
     reviewBase: string;
     /**
-     * `:(exclude)` pathspecs for the repo config's `alwaysReview` files. Append them to a git
+     * `:(exclude)` pathspecs for the rules config's `alwaysReview` files. Append them to a git
      * pathspec list to keep a rule from staging those files. A rule that stages none of such a
      * file's edits, such as a rename or a pure re-indent, may leave them out.
      */
@@ -77,9 +77,9 @@ const runRuleShape = createCustomShape<RunRule>({
  */
 export const ruleShape = defineShape({
     /**
-     * Unique among every rule in the repo config's `ruleSets`, by convention `<set>/<rule>` such as
-     * `vir/picked-object-keys`. Results report commits per rule name, errors name the rule, and the
-     * user config's `enabledOptInRules` picks rules by it.
+     * Unique among every rule in the rules config's `ruleSets`, by convention `<set>/<rule>` such
+     * as `vir/picked-object-keys`. Results report commits per rule name, errors name the rule, and
+     * the user config's `enabledOptInRules` picks rules by it.
      */
     name: nonEmptyStringShape(),
     phase: enumShape(RulePhase),

@@ -37,11 +37,28 @@ Run `manual-review --help` for every command and flag.
 
 ## Config
 
-`manual-review init` writes a starter config to `configs/manual-review.config.ts`, or to the path given with `--config`. Pick the rule sets for your stack there: `defaultGenericRules`, `defaultTypeScriptRules`, `defaultNpmRules`, `defaultPrismaRules`, `defaultCssRules`, or `defaultVirRules`. The repo needs `manual-review` as a dev dependency for that file to import it. A review started from outside a checkout of the repo doesn't read that file, so give it with `--config`.
+A repo has two config files: the init config and the rules config. Every command reads them from the review copy, as the pull request has them. Each one is looked for in `configs/` and then the repo root.
+
+The init config, `manual-review-init.config.json`, gets the review copy ready. It's always JSON, so it loads before any dependencies are installed:
+
+```json
+{
+    "setupCommand": "npm ci"
+}
+```
+
+-   `setupCommand`: a shell command that `start` runs in the review copy before it loads the rules config. If it fails, so does `start`.
+-   `rulesConfigPath`: where the rules config is, relative to this JSON file, when it isn't at its default path.
+
+The rules config, `manual-review.config.ts`, holds everything else, such as which rules run. `manual-review init` writes a starter one to the init config's `rulesConfigPath`, else to `configs/`, or to the path given with `--rules-config`. Pick the rule sets for your stack there: `defaultGenericRules`, `defaultTypeScriptRules`, `defaultNpmRules`, `defaultPrismaRules`, `defaultCssRules`, or `defaultVirRules`. The repo needs `manual-review` as a dev dependency for that file to import it, and a `setupCommand` that installs it.
+
+Two settings are read from the checkout you run the command in instead, since they're needed before there's a review copy: `forge` and `orderReviewCandidates`.
+
+To use other files, pass `--init-config` and `--rules-config`. A relative path is looked up in the review copy. `--rules-config` wins over the init config's `rulesConfigPath`.
 
 ## Security
 
-`manual-review` runs code from the pull request on your machine. Commands run from a review copy load `configs/manual-review.config.ts` from that copy, and the copy holds the pull request's files. A pull request that changes that file, or the `setupCommand` in it, runs whatever it wants as you. No rule commits away a change to a repo config file in `configs/` or the repo root, so it's always up for review. Only review pull requests from people you trust.
+`manual-review` runs code from the pull request on your machine. `start` runs the `setupCommand` in the review copy's `manual-review-init.config.json`. Every command that finds a review loads that review copy's `manual-review.config.ts`. The copy holds the pull request's files, so a pull request that changes either file, or anything they run, runs whatever it wants as you. No rule commits away a change to either file, so those changes are always up for review, but only after they have run. Only review pull requests from people you trust.
 
 ## API
 

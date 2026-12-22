@@ -1,53 +1,63 @@
 import {assert} from '@augment-vir/assert';
 import {describe, it} from '@augment-vir/test';
+import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {ManualReviewError} from '../errors/manual-review.error.js';
 import {runSetupCommand} from './run-setup-command.js';
 
 describe(runSetupCommand.name, () => {
-    it('reports success with output', async () => {
-        assert.deepEquals(
+    it('finishes the command in the repo before resolving', async () => {
+        const repoDir = mkdtempSync(join(tmpdir(), 'manual-review-setup-'));
+        try {
             await runSetupCommand({
-                command: 'echo installed',
-                repoDir: tmpdir(),
-            }),
-            {
-                command: 'echo installed',
-                isSuccess: true,
-                output: 'installed\n',
-            },
-        );
+                command: 'sleep 0.1 && echo installed > setup.txt',
+                repoDir,
+            });
+
+            assert.strictEquals(readFileSync(join(repoDir, 'setup.txt'), 'utf8'), 'installed\n');
+        } finally {
+            rmSync(repoDir, {
+                recursive: true,
+                force: true,
+            });
+        }
     });
 
-    it('reports a failing command without rejecting', async () => {
-        assert.deepEquals(
-            await runSetupCommand({
+    it('rejects with the output of a failing command', async () => {
+        await assert.throws(
+            runSetupCommand({
                 command: 'echo broken >&2; exit 3',
                 repoDir: tmpdir(),
             }),
             {
-                command: 'echo broken >&2; exit 3',
-                isSuccess: false,
-                output: 'broken\n',
+                matchConstructor: ManualReviewError,
+                matchMessage:
+                    "Setup command 'echo broken >&2; exit 3' failed:\nbroken\nExit code 3.",
             },
         );
     });
 
-    it('reports a failure to start without rejecting', async () => {
-        const repoDir = join(tmpdir(), 'manual-review-missing-setup-dir');
-        const result = await runSetupCommand({
-            command: 'echo never',
-            repoDir,
-        });
-
-        assert.deepEquals(
+    it('rejects when the command is stopped', async () => {
+        await assert.throws(
+            runSetupCommand({
+                command: 'kill -TERM $$',
+                repoDir: tmpdir(),
+            }),
             {
-                isSuccess: result.isSuccess,
-                hasMessage: result.output.includes('ENOENT'),
+                matchMessage: 'Stopped by SIGTERM.',
             },
+        );
+    });
+
+    it('rejects when the command fails to start', async () => {
+        await assert.throws(
+            runSetupCommand({
+                command: 'echo never',
+                repoDir: join(tmpdir(), 'manual-review-missing-setup-dir'),
+            }),
             {
-                isSuccess: false,
-                hasMessage: true,
+                matchMessage: 'ENOENT',
             },
         );
     });

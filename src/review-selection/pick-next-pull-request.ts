@@ -298,7 +298,7 @@ async function runOrderReviewCandidates({
         });
     } catch (error) {
         throw new ManualReviewError({
-            message: `The repo config's orderReviewCandidates failed: ${extractErrorMessage(error)}`,
+            message: `The rules config's orderReviewCandidates failed: ${extractErrorMessage(error)}`,
             reason: ManualReviewErrorReason.Usage,
             cause: error,
         });

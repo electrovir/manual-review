@@ -3,13 +3,14 @@ import {getEnumValues, log, type SelectFrom} from '@augment-vir/common';
 import {confirm, select} from '@inquirer/prompts';
 import {FlagRequirement, parseArgs, type ArgDefinitions, type ParsedArgs} from 'cli-vir';
 import {ReviewVerdict} from 'forge-adapter';
-import {resolve} from 'node:path';
-import {initRepoConfig} from '../config/init-repo-config.js';
+import {dirname, join, relative, resolve} from 'node:path';
+import {initRulesConfig} from '../config/init-rules-config.js';
+import {findCheckoutConfigPath, initConfigBaseName} from '../config/read-raw-configs.js';
 import {ManualReviewError, ManualReviewErrorReason} from '../errors/manual-review.error.js';
 import {openRepoRoot} from '../git/repo-git.js';
 import {ManualReview} from '../manual-review.js';
 import {type SubmitReviewOptions} from '../review-actions/submit-review.js';
-import {type ManualReviewOptions} from '../session/load-session.js';
+import {loadInitConfig, type ManualReviewOptions} from '../session/load-session.js';
 import {
     formatDiscarded,
     formatReviewState,
@@ -52,7 +53,7 @@ const commandDescriptions: Readonly<Record<ManualReviewCommand, string>> = {
     [ManualReviewCommand.Abort]: 'abort: walk away from the checked-out review.',
     [ManualReviewCommand.State]: 'state: show where the checked-out review stands.',
     [ManualReviewCommand.Init]:
-        'init: write a starter repo config, to configs/manual-review.config.ts or the --config path.',
+        'init: write a starter rules config, to configs/manual-review.config.ts or the --rules-config path.',
 };
 
 const cliArgDefinitions = {
@@ -97,11 +98,19 @@ const cliArgDefinitions = {
         description:
             "For verdicts: post even though the code has edits that aren't review comments.",
     },
-    config: {
+    rulesConfig: {
         flag: {
             valueRequirement: FlagRequirement.Required,
         },
-        description: 'The repo config file to use instead of looking for one.',
+        description:
+            "The rules config file to use instead of looking for one. A relative path is looked up in the review's checkout.",
+    },
+    initConfig: {
+        flag: {
+            valueRequirement: FlagRequirement.Required,
+        },
+        description:
+            "The JSON init config file to use instead of looking for manual-review-init.config.json. A relative path is looked up in the review's checkout.",
     },
     copiesDir: {
         flag: {
@@ -123,8 +132,9 @@ type CommandContext = {
     >;
     /** Any directory in the repo the CLI runs in, for `init`, which needs no config or forge. */
     repoDir: string;
-    /** The repo config path given with `--config`, resolved against `repoDir`. */
-    configPath: string | undefined;
+    /** The config paths given with `--rules-config` and `--init-config`. */
+    rulesConfigPath: string | undefined;
+    initConfigPath: string | undefined;
 };
 
 /** Thrown when the reviewer declines a confirmation, to end the command without an error. */
@@ -354,13 +364,39 @@ const commandRunners: Readonly<
             warnings: [],
         };
     },
-    async [ManualReviewCommand.Init]({repoDir, configPath}) {
-        const writtenPath = await initRepoConfig({
-            repoDir: openRepoRoot(repoDir).repoDir,
-            configPath,
+    async [ManualReviewCommand.Init]({repoDir, rulesConfigPath, initConfigPath}) {
+        const rootDir = openRepoRoot(repoDir).repoDir;
+        const usedInitConfigPath = resolve(
+            rootDir,
+            initConfigPath ||
+                (await findCheckoutConfigPath({
+                    repoDir: rootDir,
+                    baseName: initConfigBaseName,
+                })) ||
+                join('configs', `${initConfigBaseName}.json`),
+        );
+        const writtenPath = await initRulesConfig({
+            repoDir: rootDir,
+            rulesConfigPath:
+                rulesConfigPath ||
+                (
+                    await loadInitConfig({
+                        repoDir: rootDir,
+                        initConfigPath: usedInitConfigPath,
+                        isMissingAllowed: true,
+                    })
+                ).rulesConfigPath,
         });
         return {
-            success: `Wrote ${writtenPath}. It imports manual-review, so add manual-review as a dev dependency.`,
+            success: [
+                `Wrote ${writtenPath}. It imports manual-review, so add manual-review as a dev dependency.`,
+                `In ${usedInitConfigPath}, set setupCommand to a command that installs it.`,
+                ...(rulesConfigPath
+                    ? [
+                          `Also set rulesConfigPath to '${relative(dirname(usedInitConfigPath), writtenPath)}' there, so reviews find this config.`,
+                      ]
+                    : []),
+            ].join('\n'),
             warnings: [],
         };
     },
@@ -413,8 +449,8 @@ export async function runManualReviewCli({
     /** The entry script's `import.meta`, so its path can be stripped from `rawArgs`. */
     importMeta: Readonly<SelectFrom<ImportMeta, {filename: true}>>;
     /**
-     * Passed to {@link ManualReview}. `--config` overrides `repoConfigPath`, and `--copies-dir`
-     * overrides `reviewCopiesDir`.
+     * Passed to {@link ManualReview}. `--rules-config` overrides `rulesConfigPath`, `--init-config`
+     * overrides `initConfigPath`, and `--copies-dir` overrides `reviewCopiesDir`.
      */
     options?: Readonly<ManualReviewOptions> | undefined;
 }>) {
@@ -440,12 +476,14 @@ export async function runManualReviewCli({
         });
     }
     const repoDir = options.repoDir || process.cwd();
-    const configPath = args.config ? resolve(repoDir, args.config) : options.repoConfigPath;
+    const rulesConfigPath = args.rulesConfig || options.rulesConfigPath;
+    const initConfigPath = args.initConfig || options.initConfigPath;
     const output = await commandRunners[command]({
         manualReview: new ManualReview({
             ...options,
             repoDir,
-            repoConfigPath: configPath,
+            rulesConfigPath,
+            initConfigPath,
             reviewCopiesDir: args.copiesDir
                 ? resolve(repoDir, args.copiesDir)
                 : options.reviewCopiesDir,
@@ -453,7 +491,8 @@ export async function runManualReviewCli({
         inputs,
         flags: args,
         repoDir,
-        configPath,
+        rulesConfigPath,
+        initConfigPath,
     }).catch((error: unknown) => {
         /* c8 ignore next 6: only a declined confirmation throws this. */
         if (error instanceof DeclinedError) {

@@ -6,21 +6,20 @@ import {type OrderReviewCandidates} from './config-shapes.js';
 import {
     defaultBranchNameTemplate,
     defaultMarkerTriggers,
-    resolveRepoConfig,
+    resolveRulesConfig,
     resolveUserConfig,
 } from './resolve-config.js';
 
 const defaultReviewCopiesDir = '/state/manual-review';
 
-describe(resolveRepoConfig.name, () => {
+describe(resolveRulesConfig.name, () => {
     it('fills every default for an empty config', () => {
-        assert.deepEquals(resolveRepoConfig({}), {
+        assert.deepEquals(resolveRulesConfig({}), {
             forge: undefined,
             loadCodeOwners: undefined,
             orderReviewCandidates: undefined,
             ruleSets: [],
             alwaysReview: [],
-            setupCommand: undefined,
             markerTriggers: [
                 ...defaultMarkerTriggers,
             ],
@@ -33,7 +32,7 @@ describe(resolveRepoConfig.name, () => {
         };
 
         assert.strictEquals(
-            resolveRepoConfig({
+            resolveRulesConfig({
                 orderReviewCandidates,
             }).orderReviewCandidates,
             orderReviewCandidates,
@@ -43,7 +42,7 @@ describe(resolveRepoConfig.name, () => {
     it('rejects unknown keys', () => {
         assert.throws(
             () => {
-                return resolveRepoConfig({
+                return resolveRulesConfig({
                     ruleSet: [],
                 });
             },
@@ -63,7 +62,7 @@ describe(resolveRepoConfig.name, () => {
         });
         assert.throws(
             () => {
-                return resolveRepoConfig({
+                return resolveRulesConfig({
                     ruleSets: [
                         {
                             name: 'first',
@@ -91,7 +90,7 @@ describe(resolveRepoConfig.name, () => {
     it('rejects a rule whose run is not a function', () => {
         assert.throws(
             () => {
-                return resolveRepoConfig({
+                return resolveRulesConfig({
                     ruleSets: [
                         {
                             name: 'bad',

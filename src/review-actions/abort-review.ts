@@ -80,7 +80,7 @@ export async function abortReview({
     const discarded = await readReviewProgress({
         git: review.git,
         headBranch: review.headBranch,
-        markerTriggers: session.config.repo.markerTriggers,
+        configOverrides: session.configOverrides,
     });
     /** Only for the state report, so a failed lookup doesn't stop the abort. */
     const pullRequest = await session.forge

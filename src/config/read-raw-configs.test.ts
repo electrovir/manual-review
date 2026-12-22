@@ -1,11 +1,16 @@
 import {assert} from '@augment-vir/assert';
-import {getObjectTypedEntries} from '@augment-vir/common';
+import {getObjectTypedEntries, type SelectFrom} from '@augment-vir/common';
 import {describe, it} from '@augment-vir/test';
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {dirname, join} from 'node:path';
+import {dirname, join, relative} from 'node:path';
 import {ManualReviewError} from '../errors/manual-review.error.js';
-import {getUserDirs, readRawRepoConfig, readRawUserConfig} from './read-raw-configs.js';
+import {
+    getUserDirs,
+    readRawInitConfig,
+    readRawRulesConfig,
+    readRawUserConfig,
+} from './read-raw-configs.js';
 
 function createDirs(files: Readonly<Record<string, string>>) {
     const rootDir = mkdtempSync(join(tmpdir(), 'manual-review-config-test-'));
@@ -41,10 +46,10 @@ async function readFrom(files: Readonly<Record<string, string>>) {
     const dirs = createDirs(files);
     try {
         return {
-            rawRepoConfig: await readRawRepoConfig({
+            rawRulesConfig: await readRawRulesConfig({
                 repoDir: dirs.repoDir,
-                repoConfig: undefined,
-                repoConfigPath: undefined,
+                rulesConfig: undefined,
+                rulesConfigPath: undefined,
             }),
             rawUserConfig: await readRawUserConfig({
                 userDirs: dirs.userDirs,
@@ -74,10 +79,10 @@ describe(getUserDirs.name, () => {
     });
 });
 
-describe(readRawRepoConfig.name, () => {
+describe(readRawRulesConfig.name, () => {
     it('returns empty configs when no file exists', async () => {
         assert.deepEquals(await readFrom({}), {
-            rawRepoConfig: {},
+            rawRulesConfig: {},
             rawUserConfig: {},
         });
     });
@@ -89,7 +94,7 @@ describe(readRawRepoConfig.name, () => {
                 'repo/manual-review.config.json': '{"alwaysReview": ["from-root"]}',
             }),
             {
-                rawRepoConfig: {
+                rawRulesConfig: {
                     alwaysReview: [
                         'from-configs',
                     ],
@@ -115,7 +120,7 @@ describe(readRawRepoConfig.name, () => {
             ]),
             [
                 {
-                    rawRepoConfig: {
+                    rawRulesConfig: {
                         alwaysReview: [
                             'yaml',
                         ],
@@ -125,7 +130,7 @@ describe(readRawRepoConfig.name, () => {
                     },
                 },
                 {
-                    rawRepoConfig: {
+                    rawRulesConfig: {
                         alwaysReview: [
                             'ts',
                         ],
@@ -144,7 +149,7 @@ describe(readRawRepoConfig.name, () => {
             'repo/manual-review.config.ts': 'export default {loadCodeOwners: () => ({})};\n',
         });
 
-        assert.isFunction((config.rawRepoConfig as {loadCodeOwners: unknown}).loadCodeOwners);
+        assert.isFunction((config.rawRulesConfig as {loadCodeOwners: unknown}).loadCodeOwners);
     });
 
     it('rejects two config files in one directory', async () => {
@@ -165,14 +170,14 @@ describe(readRawRepoConfig.name, () => {
         });
         try {
             assert.deepEquals(
-                await readRawRepoConfig({
+                await readRawRulesConfig({
                     repoDir: dirs.repoDir,
-                    repoConfig: {
+                    rulesConfig: {
                         alwaysReview: [
                             'given',
                         ],
                     },
-                    repoConfigPath: undefined,
+                    rulesConfigPath: undefined,
                 }),
                 {
                     alwaysReview: [
@@ -183,5 +188,103 @@ describe(readRawRepoConfig.name, () => {
         } finally {
             dirs.cleanup();
         }
+    });
+});
+
+describe(readRawInitConfig.name, () => {
+    async function readInitConfig({
+        files,
+        ...params
+    }: Readonly<
+        SelectFrom<
+            Parameters<typeof readRawInitConfig>[0],
+            {initConfigPath: true; isMissingAllowed: true}
+        > & {files: Readonly<Record<string, string>>}
+    >) {
+        const dirs = createDirs(files);
+        try {
+            const {rawInitConfig, initConfigDir} = await readRawInitConfig({
+                ...params,
+                repoDir: dirs.repoDir,
+            });
+            return {
+                rawInitConfig,
+                initConfigDir: relative(dirs.repoDir, initConfigDir),
+            };
+        } finally {
+            dirs.cleanup();
+        }
+    }
+
+    it('finds the default file, or reads the given one from the repo, and says what folder it is in', async () => {
+        const files = {
+            'repo/configs/manual-review-init.config.json': '{"setupCommand": "default"}',
+            'repo/other.json': '{"setupCommand": "given"}',
+        };
+
+        assert.deepEquals(
+            await Promise.all([
+                readInitConfig({
+                    files,
+                    initConfigPath: undefined,
+                }),
+                readInitConfig({
+                    files,
+                    initConfigPath: 'other.json',
+                }),
+            ]),
+            [
+                {
+                    rawInitConfig: {
+                        setupCommand: 'default',
+                    },
+                    initConfigDir: 'configs',
+                },
+                {
+                    rawInitConfig: {
+                        setupCommand: 'given',
+                    },
+                    initConfigDir: '',
+                },
+            ],
+        );
+    });
+
+    it('rejects a file that is not JSON', async () => {
+        await assert.throws(
+            readInitConfig({
+                files: {
+                    'repo/manual-review-init.config.ts': 'export default {};\n',
+                },
+                initConfigPath: undefined,
+            }),
+            {
+                matchConstructor: ManualReviewError,
+                matchMessage: 'must be a .json file.',
+            },
+        );
+    });
+
+    it('fails for a missing given file unless that is allowed', async () => {
+        await assert.throws(
+            readInitConfig({
+                files: {},
+                initConfigPath: 'missing.json',
+            }),
+            {
+                matchMessage: 'Failed to load the init config',
+            },
+        );
+        assert.deepEquals(
+            await readInitConfig({
+                files: {},
+                initConfigPath: 'missing.json',
+                isMissingAllowed: true,
+            }),
+            {
+                rawInitConfig: {},
+                initConfigDir: '',
+            },
+        );
     });
 });

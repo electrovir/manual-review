@@ -1,7 +1,7 @@
 import {assert} from '@augment-vir/assert';
 import {describe, it} from '@augment-vir/test';
+import {findCodeOwnership} from './find-code-ownership.js';
 import {createReviewSession} from './review-session.mock.js';
-import {findCodeOwnership} from './run-review-rules.js';
 
 describe(findCodeOwnership.name, () => {
     it('lists the owned files and counts the ones owned by others', async () => {
@@ -14,18 +14,16 @@ describe(findCodeOwnership.name, () => {
                 'src/mine.ts': 'const mine = 2;\n',
                 'src/theirs.ts': 'const theirs = 2;\n',
             },
-            repoConfig: {
-                loadCodeOwners() {
-                    return {
-                        'reviewer-person': ['src/mine.ts'],
-                    };
-                },
-            },
         });
         try {
             assert.deepEquals(
                 await findCodeOwnership({
-                    session: review.session,
+                    loadCodeOwners() {
+                        return {
+                            'reviewer-person': ['src/mine.ts'],
+                        };
+                    },
+                    reviewerName: review.session.reviewerName,
                     git: review.work.git,
                     pullRequest: review.pullRequest,
                     reviewBase: review.baseSha,

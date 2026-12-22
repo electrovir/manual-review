@@ -1,5 +1,5 @@
 import {assert} from '@augment-vir/assert';
-import {getObjectTypedValues} from '@augment-vir/common';
+import {getObjectTypedValues, type PartialWithUndefined} from '@augment-vir/common';
 import {describe, it} from '@augment-vir/test';
 import {
     PullRequestInclude,
@@ -11,7 +11,7 @@ import {spawnSync} from 'node:child_process';
 import {existsSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, relative, resolve} from 'node:path';
-import {type ManualReviewRepoConfig} from '../config/config-shapes.js';
+import {type ManualReviewRulesConfig} from '../config/config-shapes.js';
 import {
     ManualReviewError,
     ManualReviewErrorReason,
@@ -56,15 +56,23 @@ function runCli({args, cwd}: Readonly<{args: ReadonlyArray<string>; cwd: string}
 }
 
 /** A review session whose `origin` is found as a forge, and a way to run the CLI against it. */
-function createCliReview(repoConfig: Readonly<ManualReviewRepoConfig> = {}) {
-    const review = createReviewSession();
+function createCliReview({
+    rulesConfig = {},
+    headFiles,
+}: PartialWithUndefined<{
+    rulesConfig: Readonly<ManualReviewRulesConfig>;
+    headFiles: Readonly<Record<string, string>>;
+}> = {}) {
+    const review = createReviewSession({
+        headFiles,
+    });
     pointOriginAtForge(review);
     const options = {
         repoDir: review.work.dir,
         forge: review.forge,
-        repoConfig,
+        rulesConfig,
         userConfig: {
-            reviewCopiesDir: review.session.config.user.reviewCopiesDir,
+            reviewCopiesDir: review.session.userConfig.reviewCopiesDir,
         },
     };
 
@@ -89,7 +97,7 @@ function createCliReview(repoConfig: Readonly<ManualReviewRepoConfig> = {}) {
         run,
         /** Where `start` and `here` put pull request #7's review copy. */
         copyPath: join(
-            review.session.config.user.reviewCopiesDir,
+            review.session.userConfig.reviewCopiesDir,
             review.forge.repo.owner,
             review.forge.repo.name,
             '7',
@@ -499,18 +507,72 @@ describe(runManualReviewCli.name, () => {
         }
     });
 
-    it('prints a failed setup command as a warning', async () => {
-        const {review, run, copyPath} = createCliReview({
-            setupCommand: 'exit 1',
-        });
+    it('starts the review when the earlier reviews lookup fails', async () => {
+        const {review, run, copyPath} = createCliReview();
+        review.forge.listReviews = () => Promise.reject(new Error('forge is down'));
         try {
             await run([
                 'start',
                 '7',
-                '-y',
             ]);
 
             assert.strictEquals(new RepoGit(copyPath).currentBranch(), 'review__feature');
+        } finally {
+            review.cleanup();
+        }
+    });
+
+    it('uses the init config named with --init-config from the review copy', async () => {
+        const {review, run} = createCliReview({
+            headFiles: {
+                'src/thing.ts': 'const thing = 2;\n',
+                'configs/review-setup.json': '{"setupCommand": "echo from-pr && exit 1"}\n',
+            },
+        });
+        try {
+            await assert.throws(
+                run([
+                    'start',
+                    review.pullRequest.url,
+                    '--init-config',
+                    'configs/review-setup.json',
+                ]),
+                {
+                    matchConstructor: ManualReviewError,
+                    matchMessage:
+                        "Setup command 'echo from-pr && exit 1' failed:\nfrom-pr\nExit code 1.",
+                },
+            );
+        } finally {
+            review.cleanup();
+        }
+    });
+
+    it('uses the rules config named with --rules-config from the review copy', async () => {
+        const {review, run} = createCliReview({
+            headFiles: {
+                'src/thing.ts': 'const thing = 2;\n',
+                'tools/review.json': '{"fromPullRequest": true}\n',
+            },
+        });
+        try {
+            await assert.throws(
+                run(
+                    [
+                        'start',
+                        '7',
+                        '--rules-config',
+                        'tools/review.json',
+                    ],
+                    {
+                        rulesConfig: undefined,
+                    },
+                ),
+                {
+                    matchConstructor: ManualReviewError,
+                    matchMessage: 'fromPullRequest',
+                },
+            );
         } finally {
             review.cleanup();
         }
@@ -636,7 +698,7 @@ describe(runManualReviewCli.name, () => {
             assert.deepEquals(
                 [
                     copiesDir,
-                    review.session.config.user.reviewCopiesDir,
+                    review.session.userConfig.reviewCopiesDir,
                 ].map((parent) => {
                     return existsSync(
                         join(parent, review.forge.repo.owner, review.forge.repo.name, '7'),
@@ -656,13 +718,13 @@ describe(runManualReviewCli.name, () => {
         }
     });
 
-    it('writes a starter config to the path given with --config', async () => {
+    it('writes a starter config to the path given with --rules-config', async () => {
         const repo = createTestRepo();
         try {
             await runManualReviewCli({
                 rawArgs: [
                     'init',
-                    '--config',
+                    '--rules-config',
                     'review.config.ts',
                 ],
                 importMeta: {
@@ -674,6 +736,28 @@ describe(runManualReviewCli.name, () => {
             });
 
             assert.isTrue(repo.git.fileExists('review.config.ts'));
+        } finally {
+            repo.cleanup();
+        }
+    });
+
+    it("writes a starter config to the init config's rulesConfigPath", async () => {
+        const repo = createTestRepo();
+        try {
+            repo.write({
+                'manual-review-init.config.json': '{"rulesConfigPath": "tools/review.ts"}\n',
+            });
+            await runManualReviewCli({
+                rawArgs: ['init'],
+                importMeta: {
+                    filename: cliScriptPath,
+                },
+                options: {
+                    repoDir: repo.dir,
+                },
+            });
+
+            assert.isTrue(repo.git.fileExists('tools/review.ts'));
         } finally {
             repo.cleanup();
         }

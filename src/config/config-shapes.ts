@@ -82,15 +82,41 @@ const orderReviewCandidatesShape = createCustomShape<OrderReviewCandidates>({
 });
 
 /**
+ * What a review's checkout needs before the rules config can load, usually committed as
+ * `configs/manual-review-init.config.json`. It's always JSON, so it loads before the repo's
+ * dependencies are installed. Every field is optional.
+ *
+ * @category Internal
+ */
+export const initConfigShape = defineShape({
+    /**
+     * Shell command that prepares the checkout for the pull request, such as `npm ci`, `pnpm
+     * install`, or `make setup`. `start` runs it from the repo root before it loads the rules
+     * config, and fails when the command does. It must leave tracked files alone: `start` fails
+     * when the checkout no longer matches the pull request's code.
+     *
+     * @default no setup
+     */
+    setupCommand: nullableShape(nonEmptyStringShape()),
+    /**
+     * The rules config file, relative to the init config file's folder.
+     *
+     * @default `manual-review.config.<ext>`, in `configs/` or else the repo root
+     */
+    rulesConfigPath: nullableShape(nonEmptyStringShape()),
+});
+
+/**
  * Facts about the reviewed repo, usually committed as `configs/manual-review.config.ts`. Every
  * field is optional.
  *
  * @category Internal
  */
-export const repoConfigShape = defineShape({
+export const rulesConfigShape = defineShape({
     /**
      * Where this repo's pull requests live. Only needed for a self-hosted forge whose host
-     * forge-adapter can't recognize.
+     * forge-adapter can't recognize. Read from the checkout a command runs in, since it's needed
+     * before there's a review copy.
      *
      * @default detected from the `origin` remote's host
      */
@@ -110,7 +136,7 @@ export const repoConfigShape = defineShape({
      * JS configs only. It gets them in the default order and returns the ones to consider, in the
      * order to try them: leave one out to skip it. `start` then takes the first returned pull
      * request that still needs the reviewer's review and isn't assigned to them. A thrown error
-     * fails `start`.
+     * fails `start`. Read from the checkout `start` runs in, since no pull request is picked yet.
      *
      * @default review-vir's Reviewer list order, unfiltered
      */
@@ -136,15 +162,6 @@ export const repoConfigShape = defineShape({
     alwaysReview: nullableShape([
         nonEmptyStringShape(),
     ]),
-    /**
-     * Shell command that prepares the checkout for the pull request, such as `npm ci`, `pnpm
-     * install`, or `make setup`. `start` runs it from the repo root while the rules run, and
-     * returns once it's done. It must leave tracked files alone: `start` fails when the checkout no
-     * longer matches the pull request's code.
-     *
-     * @default no setup
-     */
-    setupCommand: nullableShape(nonEmptyStringShape()),
     /**
      * Words that turn a code comment into a review comment. While reviewing, the reviewer types a
      * comment such as `// pr: rename this`. On submit, each one is posted as an inline comment on
@@ -191,11 +208,17 @@ export const userConfigShape = defineShape({
 });
 
 /**
- * A repo config, as `configs/manual-review.config.ts` exports it.
+ * An init config, as `configs/manual-review-init.config.json` holds it.
  *
  * @category Internal
  */
-export type ManualReviewRepoConfig = typeof repoConfigShape.runtimeType;
+export type ManualReviewInitConfig = typeof initConfigShape.runtimeType;
+/**
+ * A rules config, as `configs/manual-review.config.ts` exports it.
+ *
+ * @category Internal
+ */
+export type ManualReviewRulesConfig = typeof rulesConfigShape.runtimeType;
 /**
  * A user config, as `$XDG_CONFIG_HOME/manual-review/config.ts` exports it.
  *
@@ -204,7 +227,7 @@ export type ManualReviewRepoConfig = typeof repoConfigShape.runtimeType;
 export type ManualReviewUserConfig = typeof userConfigShape.runtimeType;
 
 /**
- * Identity function that types a TS repo config.
+ * Identity function that types a TS rules config.
  *
  * @category Util
  * @example
@@ -224,17 +247,18 @@ export type ManualReviewUserConfig = typeof userConfigShape.runtimeType;
  * });
  * ```
  */
-export function defineManualReviewConfig(config: Readonly<ManualReviewRepoConfig>) {
+export function defineManualReviewConfig(config: Readonly<ManualReviewRulesConfig>) {
     return config;
 }
 
 /**
- * The two places a config comes from.
+ * Every kind of config file.
  *
  * @category Internal
  */
 export enum ConfigLayer {
-    Repo = 'repo',
+    Init = 'init',
+    Rules = 'rules',
     User = 'user',
 }
 
@@ -244,6 +268,7 @@ export enum ConfigLayer {
  * @category Internal
  */
 export const configLayerShapes = {
-    [ConfigLayer.Repo]: repoConfigShape,
+    [ConfigLayer.Init]: initConfigShape,
+    [ConfigLayer.Rules]: rulesConfigShape,
     [ConfigLayer.User]: userConfigShape,
 } as const satisfies Record<ConfigLayer, unknown>;

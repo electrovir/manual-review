@@ -16,14 +16,16 @@ import {type ManualReviewForgeSession} from '../session/load-session.js';
  */
 export async function findCheckedOutReview({
     git,
-    config,
+    userConfig,
     reviewerName,
-}: Readonly<SelectFrom<ManualReviewForgeSession, {git: true; config: true; reviewerName: true}>>) {
+}: Readonly<
+    SelectFrom<ManualReviewForgeSession, {git: true; userConfig: true; reviewerName: true}>
+>) {
     const branchName = git.currentBranch();
     if (!branchName) {
         return undefined;
     }
-    const template = config.user.branchNameTemplate;
+    const template = userConfig.branchNameTemplate;
     const reviewedHeadBranch = findReviewedHeadBranch({
         template,
         reviewerName,
@@ -46,7 +48,7 @@ export async function findCheckedOutReview({
     const copy = (
         await listReviewCopies({
             git,
-            reviewCopiesDir: config.user.reviewCopiesDir,
+            reviewCopiesDir: userConfig.reviewCopiesDir,
         })
     ).find((reviewCopy) => reviewCopy.prUrl && reviewCopy.branch === reviewBranch);
     return copy
@@ -75,7 +77,7 @@ export type CheckedOutReview = NonNullable<Awaited<ReturnType<typeof findChecked
  */
 export async function requireCheckedOutReview(
     session: Readonly<
-        SelectFrom<ManualReviewForgeSession, {git: true; config: true; reviewerName: true}>
+        SelectFrom<ManualReviewForgeSession, {git: true; userConfig: true; reviewerName: true}>
     >,
 ) {
     const review = await findCheckedOutReview(session);

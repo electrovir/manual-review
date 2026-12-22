@@ -49,8 +49,8 @@ function cacheLoad<Value>({
  * request out on a review branch and commits away the changes the reviewer doesn't need to read,
  * and `submit` posts the comments typed into the code as a review.
  *
- * Constructing one does nothing. The first method call loads the config, connects to the forge, and
- * checks its login, so a bad config or a missing login rejects that call.
+ * Constructing one does nothing. The first method call loads the user config, connects to the
+ * forge, and checks its login, so a bad user config or a missing login rejects that call.
  *
  * @category Main
  */
@@ -61,8 +61,8 @@ export class ManualReview {
     constructor(protected readonly options: Readonly<ManualReviewOptions> = {}) {}
 
     /**
-     * Loads the repo and config on the first call and shares them with every later or concurrent
-     * call. A failed load is retried on the next call.
+     * Loads the repo and user config on the first call and shares them with every later or
+     * concurrent call. A failed load is retried on the next call.
      */
     protected loadSession() {
         return cacheLoad({
@@ -95,8 +95,11 @@ export class ManualReview {
      * alone, and commits away the changes that needn't be read.
      *
      * A `pr` URL may be in any repo. When `repoDir` isn't a checkout of it, that repo is cloned
-     * into the review copies folder the first time. The clone has nothing checked out, so the
-     * repo's config file is only read when `repoConfigPath` names it.
+     * into the review copies folder the first time.
+     *
+     * Both config files are read from the review copy, as the pull request has them, unless the
+     * options give others. First the init config's `setupCommand` runs in the copy, so the rules
+     * config can import the packages it installs.
      */
     public async start({pr, ...options}: Readonly<StartReviewOptions & {pr: PullRequestId}>) {
         return await startReview({

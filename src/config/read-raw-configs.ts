@@ -1,16 +1,23 @@
-import {extractErrorMessage} from '@augment-vir/common';
+import {extractErrorMessage, extractExtension} from '@augment-vir/common';
 import {findConfigFile, loadConfig} from 'config-vir';
-import {join} from 'node:path';
+import {existsSync} from 'node:fs';
+import {dirname, join, resolve} from 'node:path';
 import {ManualReviewError, ManualReviewErrorReason} from '../errors/manual-review.error.js';
 import {ConfigLayer, configLayerShapes} from './config-shapes.js';
 
 /**
- * The repo config file's name without its extension, looked for in `configs/` and then the repo
+ * The rules config file's name without its extension, looked for in `configs/` and then the repo
  * root.
  *
  * @category Internal
  */
-export const repoConfigBaseName = 'manual-review.config';
+export const rulesConfigBaseName = 'manual-review.config';
+/**
+ * Same as {@link rulesConfigBaseName} for the init config file, which is always JSON.
+ *
+ * @category Internal
+ */
+export const initConfigBaseName = 'manual-review-init.config';
 
 /**
  * The directories manual-review reads from and writes to, from the XDG base directory variables.
@@ -44,29 +51,33 @@ export function getUserDirs({
 }
 
 /**
- * The directories, relative to the repo root, that {@link findRepoConfigPath} looks in, in order.
+ * The directories, relative to the repo root, that {@link findCheckoutConfigPath} looks in, in
+ * order.
  *
  * @category Internal
  */
-export const repoConfigDirs = [
+export const configDirs = [
     'configs',
     '.',
 ];
 
 /**
- * The repo config file's path: `configs/manual-review.config.<ext>`, else
- * `manual-review.config.<ext>` at the repo root, else `undefined`.
+ * The path of the config file named `baseName`: `configs/<baseName>.<ext>`, else `<baseName>.<ext>`
+ * at the repo root, else `undefined`.
  *
  * @category Internal
  * @throws MultipleConfigFilesError from `config-vir` when one directory holds two config files.
  */
-export async function findRepoConfigPath(repoDir: string) {
-    return await repoConfigDirs.reduce(async (previous: Promise<string | undefined>, dir) => {
+export async function findCheckoutConfigPath({
+    repoDir,
+    baseName,
+}: Readonly<{repoDir: string; baseName: string}>) {
+    return await configDirs.reduce(async (previous: Promise<string | undefined>, dir) => {
         return (
             (await previous) ||
             (await findConfigFile({
                 directory: join(repoDir, dir),
-                baseName: repoConfigBaseName,
+                baseName,
             }))
         );
     }, Promise.resolve(undefined));
@@ -75,19 +86,26 @@ export async function findRepoConfigPath(repoDir: string) {
 async function readConfigFile({
     findConfigPath,
     layer,
+    isMissingAllowed,
 }: Readonly<{
     findConfigPath: () => Promise<string | undefined>;
     layer: ConfigLayer;
-}>): Promise<unknown> {
+    isMissingAllowed?: boolean | undefined;
+}>): Promise<{rawConfig: unknown; configPath?: string | undefined}> {
     try {
         const configPath = await findConfigPath();
-        if (!configPath) {
-            return {};
+        if (!configPath || (isMissingAllowed && !existsSync(configPath))) {
+            return {
+                rawConfig: {},
+            };
         }
-        return await loadConfig({
+        return {
+            rawConfig: await loadConfig({
+                configPath,
+                configShape: configLayerShapes[layer],
+            }),
             configPath,
-            configShape: configLayerShapes[layer],
-        });
+        };
     } catch (error) {
         throw new ManualReviewError({
             message: `Failed to load the ${layer} config: ${extractErrorMessage(error)}`,
@@ -98,34 +116,86 @@ async function readConfigFile({
 }
 
 /**
- * Reads the repo config from disk, not validated past `config-vir`'s own check. A config given as
- * an object is used as is, and no file found is an empty object, so `resolveRepoConfig` fills in
+ * Reads the init config from disk, not validated past `config-vir`'s own check, along with the
+ * folder it's in. No file found is an empty object.
+ *
+ * @category Internal
+ * @throws ManualReviewError when the file fails to load or isn't JSON.
+ */
+export async function readRawInitConfig({
+    repoDir,
+    initConfigPath,
+    isMissingAllowed,
+}: Readonly<{
+    repoDir: string;
+    /** Relative to `repoDir`, or absolute. */
+    initConfigPath: string | undefined;
+    /** Reads a missing `initConfigPath` as an empty config instead of failing. */
+    isMissingAllowed?: boolean | undefined;
+}>) {
+    const {rawConfig, configPath: loadedPath} = await readConfigFile({
+        async findConfigPath() {
+            const configPath = initConfigPath
+                ? resolve(repoDir, initConfigPath)
+                : await findCheckoutConfigPath({
+                      repoDir,
+                      baseName: initConfigBaseName,
+                  });
+            if (configPath && extractExtension(configPath).extension !== '.json') {
+                throw new Error(`'${configPath}' must be a .json file.`);
+            }
+            return configPath;
+        },
+        layer: ConfigLayer.Init,
+        isMissingAllowed,
+    });
+    return {
+        rawInitConfig: rawConfig,
+        initConfigDir: loadedPath ? dirname(loadedPath) : repoDir,
+    };
+}
+
+/**
+ * Reads the rules config from disk, not validated past `config-vir`'s own check. A config given as
+ * an object is used as is, and no file found is an empty object, so `resolveRulesConfig` fills in
  * its defaults.
  *
  * @category Internal
  */
-export async function readRawRepoConfig({
+export async function readRawRulesConfig({
     repoDir,
-    repoConfig,
-    repoConfigPath,
+    rulesConfig,
+    rulesConfigPath,
+    isMissingAllowed,
 }: Readonly<{
     repoDir: string;
-    repoConfig: unknown;
-    repoConfigPath: string | undefined;
+    rulesConfig: unknown;
+    /** Relative to `repoDir`, or absolute. */
+    rulesConfigPath: string | undefined;
+    /** Reads a missing `rulesConfigPath` as an empty config instead of failing. */
+    isMissingAllowed?: boolean | undefined;
 }>) {
     return (
-        repoConfig ??
-        (await readConfigFile({
-            async findConfigPath() {
-                return repoConfigPath || (await findRepoConfigPath(repoDir));
-            },
-            layer: ConfigLayer.Repo,
-        }))
+        rulesConfig ??
+        (
+            await readConfigFile({
+                async findConfigPath() {
+                    return rulesConfigPath
+                        ? resolve(repoDir, rulesConfigPath)
+                        : await findCheckoutConfigPath({
+                              repoDir,
+                              baseName: rulesConfigBaseName,
+                          });
+                },
+                layer: ConfigLayer.Rules,
+                isMissingAllowed,
+            })
+        ).rawConfig
     );
 }
 
 /**
- * Same as {@link readRawRepoConfig} for the user config, which needs no repo to be found.
+ * Same as {@link readRawRulesConfig} for the user config, which needs no repo to be found.
  *
  * @category Internal
  */
@@ -140,17 +210,19 @@ export async function readRawUserConfig({
 }>) {
     return (
         userConfig ??
-        (await readConfigFile({
-            async findConfigPath() {
-                return (
-                    userConfigPath ||
-                    (await findConfigFile({
-                        directory: userDirs.configDir,
-                        baseName: 'config',
-                    }))
-                );
-            },
-            layer: ConfigLayer.User,
-        }))
+        (
+            await readConfigFile({
+                async findConfigPath() {
+                    return (
+                        userConfigPath ||
+                        (await findConfigFile({
+                            directory: userDirs.configDir,
+                            baseName: 'config',
+                        }))
+                    );
+                },
+                layer: ConfigLayer.User,
+            })
+        ).rawConfig
     );
 }

@@ -14,7 +14,7 @@ import {type ExtraComment} from '../review-posting/collect-messages.js';
 import {deleteMarkerLines} from '../review-posting/delete-marker-lines.js';
 import {postReviewSubmission} from '../review-posting/post-review-submission.js';
 import {createReviewStateReporter, ReviewStatus} from '../review-state/review-state.js';
-import {type ManualReviewForgeSession} from '../session/load-session.js';
+import {loadRulesConfig, type ManualReviewForgeSession} from '../session/load-session.js';
 import {requireCheckedOutReview} from './find-checked-out-review.js';
 import {getPullRequestForBranch} from './pull-request-lookup.js';
 
@@ -78,7 +78,12 @@ async function buildCheckedOutSubmission({
             reviewedHeadSha: reviewedHead,
             verdict,
             body,
-            markerTriggers: session.config.repo.markerTriggers,
+            markerTriggers: (
+                await loadRulesConfig({
+                    ...session.configOverrides,
+                    repoDir: review.git.repoDir,
+                })
+            ).markerTriggers,
             allowStrayEdits,
             extraComments,
         }),
@@ -212,7 +217,7 @@ export async function submitReview(
         /** Cleanup only, so a failure leaves the copies for the next submit to remove. */
         removedCopies: await removeMergedReviewCopies({
             git: review.git,
-            reviewCopiesDir: params.session.config.user.reviewCopiesDir,
+            reviewCopiesDir: params.session.userConfig.reviewCopiesDir,
             forge: params.session.forge,
         }).catch(() => []),
         stateReportErrors: reporter.errors,

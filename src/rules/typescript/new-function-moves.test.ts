@@ -2188,6 +2188,7 @@ export function summarizeRows(rows: Row[], config: Config) {
             });
 
             const result = await runRules({
+                configPaths: [],
                 alwaysReview: [],
                 enabledOptInRules: [],
                 ownedFiles: undefined,

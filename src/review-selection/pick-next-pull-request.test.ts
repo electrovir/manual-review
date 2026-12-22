@@ -336,7 +336,7 @@ describe(pickNextPullRequest.name, () => {
                 },
             ),
             {
-                matchMessage: "The repo config's orderReviewCandidates failed: bad sort",
+                matchMessage: "The rules config's orderReviewCandidates failed: bad sort",
             },
         );
     });

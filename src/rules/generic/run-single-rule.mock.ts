@@ -4,8 +4,8 @@ import {type Rule} from '../rule-shapes.js';
 import {runRules} from '../run-rules.js';
 
 /**
- * Runs the real rule runner with only `rule` in a one-rule set, so tests see the commit flow a repo
- * config would get.
+ * Runs the real rule runner with only `rule` in a one-rule set, so tests see the commit flow a
+ * rules config would get.
  *
  * @category Internal
  */
@@ -21,6 +21,7 @@ export async function runSingleRule({
     alwaysReview?: ReadonlyArray<string>;
 }>) {
     return await runRules({
+        configPaths: [],
         git: repo.git,
         reviewBase,
         ruleSets: [

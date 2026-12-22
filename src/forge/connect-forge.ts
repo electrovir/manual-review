@@ -20,16 +20,17 @@ import {ManualReviewError, ManualReviewErrorReason} from '../errors/manual-revie
 export async function connectForge({
     repoDir,
     forge,
-    configForgeType,
+    loadConfigForgeType,
 }: Readonly<{
     repoDir: string;
     forge: Readonly<GitForge | HostGitForge> | undefined;
-    configForgeType: ForgeType | undefined;
+    /** The rules config's `forge`. Only called for a host forge-adapter doesn't recognize. */
+    loadConfigForgeType: () => Promise<ForgeType | undefined>;
 }>) {
     const detectedRepo = await detectRepo({
         cwd: repoDir,
     });
-    const forgeType = configForgeType || detectedRepo.forgeType;
+    const forgeType = forge ? undefined : detectedRepo.forgeType || (await loadConfigForgeType());
     const repoForge = forge
         ? forge.forRepo(detectedRepo)
         : forgeType
@@ -44,7 +45,7 @@ export async function connectForge({
           : undefined;
     if (!repoForge) {
         throw new ManualReviewError({
-            message: `Can't tell which forge hosts '${detectedRepo.host}'. Set 'forge' in the repo config.`,
+            message: `Can't tell which forge hosts '${detectedRepo.host}'. Set 'forge' in the rules config.`,
             reason: ManualReviewErrorReason.Usage,
         });
     }
