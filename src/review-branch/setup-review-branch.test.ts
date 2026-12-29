@@ -277,6 +277,52 @@ describe(setupReviewBranch.name, () => {
         }
     });
 
+    it('hands the whole PR back on refresh when everything was already read', async () => {
+        const {origin, reviewer} = createReviewRepos();
+        try {
+            await setup(reviewer);
+            markRead(reviewer, 'src/a.ts');
+            markRead(reviewer, 'src/b.ts');
+
+            onBranch(origin, 'dev', () => {
+                origin.write({
+                    'src/c.ts': 'new on base\n',
+                });
+                origin.commitAll('base moves');
+            });
+            onBranch(origin, 'feature', () => {
+                origin.git.run([
+                    'merge',
+                    '--quiet',
+                    '--no-edit',
+                    'dev',
+                ]);
+            });
+
+            await setup(reviewer);
+
+            assert.deepEquals(
+                {
+                    log: reviewer.log(),
+                    status: reviewer.statusShort(),
+                },
+                {
+                    log: [
+                        'base moves',
+                        'base',
+                    ],
+                    status: [
+                        ' M src/a.ts',
+                        ' M src/b.ts',
+                    ],
+                },
+            );
+        } finally {
+            origin.cleanup();
+            reviewer.cleanup();
+        }
+    });
+
     it('rebases from the merge base when the review base was not recorded', async () => {
         await testMergeBaseFallback(async (reviewer) => {
             await removeReviewNote({

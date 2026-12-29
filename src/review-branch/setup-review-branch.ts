@@ -47,7 +47,7 @@ export type SetupReviewBranchParams = {
  * @category Internal
  */
 export type SetupReviewBranchResult = {
-    /** The existing review branch kept its reviewed commits and was moved onto the PR's new base. */
+    /** The existing review branch was moved onto the PR's new base instead of being rebuilt. */
     isRefresh: boolean;
     /** The commit the remaining PR diff is against. */
     reviewBase: string;
@@ -663,7 +663,9 @@ async function restoreReviewedHunks({
  * Checks out the review branch for a PR so that its committed history is what's been reviewed and
  * every unread PR change is an unstaged working-tree edit. A new (or fresh) review branch starts at
  * the merge base with the PR's base branch. An existing one is refreshed: its reviewed commits are
- * rebased onto the PR's current base, and only what the PR changed since is left unstaged.
+ * rebased onto the PR's current base, and only what the PR changed since is left unstaged. A
+ * refresh that leaves nothing unread drops the reviewed commits and hands the whole PR back, as a
+ * new branch does, so `restoredFiles` and `mergedFiles` then list files that are unread again.
  *
  * @category Internal
  */
@@ -748,7 +750,18 @@ export async function setupReviewBranch({
             remoteRef(baseBranch),
             headRef,
         ]);
-    const reviewedTip = refresh ? git.headSha() : reviewBase;
+    /**
+     * A fresh branch sits on the PR head, and a refreshed one that matches it has nothing left to
+     * read: both hand the whole PR back.
+     */
+    const reviewedTip = git.isSuccess([
+        'diff',
+        '--quiet',
+        'HEAD',
+        headRef,
+    ])
+        ? reviewBase
+        : git.headSha();
     /** Working tree to the PR head, HEAD back to what's reviewed, and nothing staged. */
     git.run([
         'reset',
