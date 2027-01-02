@@ -1,6 +1,7 @@
 import {assert} from '@augment-vir/assert';
 import {describe, it} from '@augment-vir/test';
 import {
+    blankComments,
     dropTrailingCommas,
     findClosingBracket,
     findFreeName,
@@ -53,6 +54,15 @@ describe(stripComments.name, () => {
         assert.strictEquals(
             stripComments("const include = ['src/*.ts'];\nuse(helper);\n/** docs */\nx(`a // b`);"),
             "const include = ['src/*.ts'];\nuse(helper);\n\nx(`a // b`);",
+        );
+    });
+});
+
+describe(blankComments.name, () => {
+    it('turns a multi-line comment into spaces that keep its line breaks', () => {
+        assert.strictEquals(
+            blankComments("/**\n * a\n */\nconst u = 'http://x'; // e"),
+            "   \n    \n   \nconst u = 'http://x';     ",
         );
     });
 });

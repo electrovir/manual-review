@@ -34,6 +34,10 @@ export function tokenizeCode(text: string): string[] {
     return text.match(multiLineTokenPattern) || [];
 }
 
+const commentPattern =
+    // eslint-disable-next-line sonarjs/regex-complexity, sonarjs/super-linear-regex -- one alternation per literal kind; a line comment ends at the line end
+    /('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|\/\*[\s\S]*?\*\/|(?:\/\/.*$)/gm;
+
 /**
  * `text` without block comments and line comments. Comment markers inside a string or template
  * literal are kept, so `'src/*.ts'` and URLs survive.
@@ -41,13 +45,21 @@ export function tokenizeCode(text: string): string[] {
  * @category Internal
  */
 export function stripComments(text: string): string {
-    return text.replace(
-        // eslint-disable-next-line sonarjs/regex-complexity, sonarjs/super-linear-regex -- one alternation per literal kind; a line comment ends at the line end
-        /('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|\/\*[\s\S]*?\*\/|(?:\/\/.*$)/gm,
-        (unused, literal: string | undefined) => {
-            return literal || '';
-        },
-    );
+    return text.replace(commentPattern, (unused, literal: string | undefined) => {
+        return literal || '';
+    });
+}
+
+/**
+ * Same as {@link stripComments} but each comment turns into spaces, keeping its line breaks, so
+ * everything else stays at the same line and column.
+ *
+ * @category Internal
+ */
+export function blankComments(text: string): string {
+    return text.replace(commentPattern, (comment, literal: string | undefined) => {
+        return literal || comment.replaceAll(/[^\n]/g, ' ');
+    });
 }
 
 /**

@@ -5,6 +5,7 @@ import {
     getRemovedLineIndexes,
     listChangedFiles,
     loadFileState,
+    splitLines,
     type FileState,
     type Hunk,
 } from '../../git/file-state.js';
@@ -12,6 +13,7 @@ import {type RepoGit} from '../../git/repo-git.js';
 import {stageRebuiltFile} from '../../git/stage-rebuilt-file.js';
 import {wordExistsAt} from '../../git/word-search.js';
 import {
+    blankComments,
     codeTokenPattern,
     isIdentifier,
     stripComments,
@@ -19,7 +21,7 @@ import {
 } from '../engine/code-tokens.js';
 import {getLineIndexes, isWordMentioned} from '../engine/declarations.js';
 import {parseImports} from '../engine/imports.js';
-import {buildReviewNote, pluralize} from '../engine/review-note.js';
+import {buildReviewNote, isReviewNote, pluralize} from '../engine/review-note.js';
 import {RulePhase, type Rule} from '../rule-shapes.js';
 import {getIndent, getLineAt} from './staged-lines.js';
 
@@ -30,15 +32,14 @@ type Rename = {
 
 type LinePair = {
     path: string;
+    renames: Rename[];
     oldIndex: number;
+    /** The base line as written, which the commit rewrites. */
     oldLine: string;
+    /** `oldLine` with its comments blanked, which the renames were read from. */
+    oldCode: string;
     newIndex: number;
-    newLine: string;
-};
-
-type RenameGroup = {
-    rename: Rename;
-    pairs: LinePair[];
+    newCode: string;
 };
 
 type Piece = {
@@ -121,12 +122,26 @@ function splitLinePieces(line: string, offset = 0): Piece[] {
     });
 }
 
-/** The single identifier rename that turns `removed` into `added`, if that is the only difference. */
-function findRenameBetween({removed, added}: Readonly<{removed: string; added: string}>) {
+function toRenameKey({from, to}: Readonly<Rename>) {
+    return `${from} ${to}`;
+}
+
+function includesRename({
+    renames,
+    rename,
+}: Readonly<{renames: ReadonlyArray<Rename>; rename: Rename}>) {
+    return renames.some((candidate) => toRenameKey(candidate) === toRenameKey(rename));
+}
+
+/**
+ * The distinct identifier renames that turn `removed` into `added`, or an empty array when the two
+ * lines differ in anything but identifier swaps (or not at all).
+ */
+function findRenamesBetween({removed, added}: Readonly<{removed: string; added: string}>) {
     const before = splitLinePieces(removed).map((piece) => piece.text);
     const after = splitLinePieces(added).map((piece) => piece.text);
     if (before.length !== after.length) {
-        return undefined;
+        return [];
     }
     const differences = before
         .map((from, index) => {
@@ -136,28 +151,25 @@ function findRenameBetween({removed, added}: Readonly<{removed: string; added: s
             };
         })
         .filter(({from, to}) => from !== to);
-    const [first] = differences;
-    return first &&
-        differences.every(({from, to}) => {
-            return isIdentifier(from) && isIdentifier(to) && from === first.from && to === first.to;
-        })
-        ? first
-        : undefined;
+    return differences.every(({from, to}) => isIdentifier(from) && isIdentifier(to))
+        ? removeDuplicates(differences, toRenameKey)
+        : [];
 }
 
 /**
- * `line` with every code token equal to `rename.from` swapped for `rename.to`, inside a template
- * literal's interpolations as well. A quoted string is one token and a template's literal text one
- * piece, so an occurrence in either is left alone. Every other occurrence on the line belongs to
- * the same rename: the candidate only qualified because the old word is gone from every changed
- * file apart from its own exports.
+ * The pair's old line with `rename` applied only at the tokens its new line renamed, so every other
+ * swap on the line waits for its own commit. Applied by position rather than to every occurrence of
+ * the old word: one old word can go to two new names on the same line (a variable and the renamed
+ * Prisma model's client accessor), and a member read of the old word can stay beside the renamed
+ * binding.
  */
-function renameInLine(line: string, rename: Readonly<Rename>) {
-    return splitLinePieces(line)
-        .filter((piece) => piece.isCode && piece.text === rename.from)
+function applyRename({pair, rename}: Readonly<{pair: LinePair; rename: Rename}>) {
+    const after = splitLinePieces(pair.newCode);
+    return splitLinePieces(pair.oldCode)
+        .filter((piece, index) => piece.text === rename.from && after[index]?.text === rename.to)
         .reduceRight((text, piece) => {
             return `${text.slice(0, piece.index)}${rename.to}${text.slice(piece.index + rename.from.length)}`;
-        }, line);
+        }, pair.oldLine);
 }
 
 function loadTrackedStates({
@@ -196,9 +208,24 @@ function withoutExportsOf(lines: ReadonlyArray<string>, word: string) {
     );
 }
 
-/** Whether `word` appears as a code identifier (comments and string literals ignored). */
+/**
+ * Whether `word` appears as a code identifier (comments and string literals ignored), other than as
+ * a member read (`request.word`) or an object key (`{word: value}`). Those name a property of some
+ * other object, such as an API request field that keeps the old name, not the renamed binding.
+ */
 function usesIdentifier(lines: ReadonlyArray<string>, word: string) {
-    return tokenizeCode(stripComments(lines.join(''))).includes(word);
+    const tokens = tokenizeCode(stripComments(lines.join('')));
+    return tokens.some((token, index) => {
+        const previous = tokens[index - 1];
+        const isKey =
+            tokens[index + 1] === ':' &&
+            [
+                '{',
+                ',',
+                ';',
+            ].includes(previous || '');
+        return token === word && previous !== '.' && !isKey;
+    });
 }
 
 /**
@@ -242,97 +269,104 @@ function findReachablePaths({
     ]);
 }
 
-/** The first unused added line in the hunk that is a rename of the removed line at `oldIndex`. */
-function findPairInHunk({
+/**
+ * The hunk's removed lines paired with the added lines they turn into through renames that
+ * `isAccepted` approves. Pairs needing the fewest swaps claim their lines first, so a removed line
+ * one rename away from an added line gets it before an unrelated line of the same shape that
+ * happens to differ from it in several names.
+ */
+function pairHunkLines({
     state,
+    code,
     hunk,
-    oldIndex,
-    usedNewIndexes,
+    isAccepted,
 }: Readonly<{
     state: FileState;
+    code: Readonly<{oldLines: ReadonlyArray<string>; newLines: ReadonlyArray<string>}>;
     hunk: Hunk;
-    oldIndex: number;
-    usedNewIndexes: ReadonlyArray<number>;
+    isAccepted: (renames: ReadonlyArray<Rename>) => boolean;
 }>) {
-    const oldLine = getLineAt(state.oldLines, oldIndex);
-    for (const newIndex of getLineIndexes({
-        start: hunk.newStart,
-        end: hunk.newStart + hunk.newCount,
-    })) {
-        const newLine = getLineAt(state.newLines, newIndex);
-        const rename = usedNewIndexes.includes(newIndex)
-            ? undefined
-            : findRenameBetween({
-                  removed: oldLine,
-                  added: newLine,
-              });
-        if (rename) {
-            return {
-                rename,
-                pair: {
-                    path: state.path,
-                    oldIndex,
-                    oldLine,
-                    newIndex,
-                    newLine,
-                },
-            };
-        }
-    }
-    return undefined;
+    return getLineIndexes({
+        start: hunk.oldStart,
+        end: hunk.oldStart + hunk.oldCount,
+    })
+        .flatMap((oldIndex) => {
+            return getLineIndexes({
+                start: hunk.newStart,
+                end: hunk.newStart + hunk.newCount,
+            }).flatMap((newIndex): LinePair[] => {
+                const oldCode = getLineAt(code.oldLines, oldIndex);
+                const newCode = getLineAt(code.newLines, newIndex);
+                const renames = findRenamesBetween({
+                    removed: oldCode,
+                    added: newCode,
+                });
+                return renames.length && isAccepted(renames)
+                    ? [
+                          {
+                              path: state.path,
+                              renames,
+                              oldIndex,
+                              oldLine: getLineAt(state.oldLines, oldIndex),
+                              oldCode,
+                              newIndex,
+                              newCode,
+                          },
+                      ]
+                    : [];
+            });
+        })
+        .toSorted((left, right) => left.renames.length - right.renames.length)
+        .reduce<LinePair[]>((taken, candidate) => {
+            return taken.some((pair) => {
+                return pair.oldIndex === candidate.oldIndex || pair.newIndex === candidate.newIndex;
+            })
+                ? taken
+                : [
+                      ...taken,
+                      candidate,
+                  ];
+        }, []);
 }
 
-function collectRenames(states: ReadonlyArray<FileState>) {
-    const found = states.flatMap((state) => {
+/**
+ * Every line pair in the changed files whose renames `isAccepted` approves. The lines are compared
+ * with their comments blanked: a reworded comment is a run of word swaps that would otherwise read
+ * as renames.
+ */
+function collectPairs({
+    states,
+    isAccepted,
+}: Readonly<{
+    states: ReadonlyArray<FileState>;
+    isAccepted: (renames: ReadonlyArray<Rename>) => boolean;
+}>) {
+    return states.flatMap((state) => {
+        const code = {
+            oldLines: splitLines(blankComments(state.oldLines.join(''))),
+            newLines: splitLines(blankComments(state.newLines.join(''))),
+        };
         return state.hunks.flatMap((hunk) => {
-            if (!hunk.oldCount || !hunk.newCount) {
-                return [];
-            }
-            return getLineIndexes({
-                start: hunk.oldStart,
-                end: hunk.oldStart + hunk.oldCount,
-            }).reduce<Array<{rename: Rename; pair: LinePair}>>((hunkFound, oldIndex) => {
-                const match = findPairInHunk({
-                    state,
-                    hunk,
-                    oldIndex,
-                    usedNewIndexes: hunkFound.map(({pair}) => pair.newIndex),
-                });
-                return match
-                    ? [
-                          ...hunkFound,
-                          match,
-                      ]
-                    : hunkFound;
-            }, []);
+            return pairHunkLines({
+                state,
+                code,
+                hunk,
+                isAccepted,
+            });
         });
     });
-    return found.reduce<RenameGroup[]>((groups, {rename, pair}) => {
-        function isSameRename(group: Readonly<RenameGroup>) {
-            return group.rename.from === rename.from && group.rename.to === rename.to;
-        }
-        return groups.some(isSameRename)
-            ? groups.map((group) => {
-                  return isSameRename(group)
-                      ? {
-                            rename,
-                            pairs: [
-                                ...group.pairs,
-                                pair,
-                            ],
-                        }
-                      : group;
-              })
-            : [
-                  ...groups,
-                  {
-                      rename,
-                      pairs: [
-                          pair,
-                      ],
-                  },
-              ];
-    }, []);
+}
+
+function selectPairsOf({
+    pairs,
+    rename,
+}: Readonly<{pairs: ReadonlyArray<LinePair>; rename: Rename}>) {
+    return pairs.filter((pair) => {
+        return includesRename({
+            renames: pair.renames,
+            rename,
+        });
+    });
 }
 
 /**
@@ -357,7 +391,7 @@ function findIntroductionPair({
         new RegExp(String.raw`[(,]\s*(?:\.\.\.)?${name}\s*[,)=:?]`),
         new RegExp(String.raw`(?:^|[{,\s])${name}\s*:`),
     ];
-    return pairs.find((pair) => introductions.some((pattern) => pattern.test(pair.newLine)));
+    return pairs.find((pair) => introductions.some((pattern) => pattern.test(pair.newCode)));
 }
 
 /**
@@ -391,7 +425,10 @@ function stageRename({
             }
             const substitutions = new Map(
                 ownPairs.map((pair) => {
-                    const line = renameInLine(pair.oldLine, rename);
+                    const line = applyRename({
+                        pair,
+                        rename,
+                    });
                     const note =
                         notedPair?.path === state.path && notedPair.oldIndex === pair.oldIndex
                             ? [
@@ -419,7 +456,10 @@ function stageRename({
         .map((state) => state.path);
 }
 
-/** Counts the removed lines that mention the old name but aren't one of the rename's pure pairs. */
+/**
+ * Counts the removed lines that mention the old name but aren't a pair of any qualified rename, so
+ * no commit of this rule will take them.
+ */
 function countMixedLines({
     states,
     pairs,
@@ -436,9 +476,11 @@ function countMixedLines({
         return (
             count +
             [...getRemovedLineIndexes(state)].filter((index) => {
+                const line = getLineAt(state.oldLines, index);
                 return (
                     !pureOldIndexes.includes(index) &&
-                    isWordMentioned([getLineAt(state.oldLines, index)], rename.from)
+                    !isReviewNote(line) &&
+                    isWordMentioned([line], rename.from)
                 );
             }).length
         );
@@ -448,8 +490,14 @@ function countMixedLines({
 function commitRename({
     git,
     rename,
+    isQualified,
     excludePathspecs,
-}: Readonly<{git: RepoGit; rename: Rename; excludePathspecs: ReadonlyArray<string>}>) {
+}: Readonly<{
+    git: RepoGit;
+    rename: Rename;
+    isQualified: (renames: ReadonlyArray<Rename>) => boolean;
+    excludePathspecs: ReadonlyArray<string>;
+}>) {
     /**
      * Every commit this rule makes shifts the line numbers of the files it touched, so pairs from
      * before an earlier commit point at the wrong old lines. Recomputing per rename is what keeps
@@ -459,12 +507,17 @@ function commitRename({
         git,
         excludePathspecs,
     });
-    const pairs = collectRenames(states)
-        .filter((group) => group.rename.from === rename.from && group.rename.to === rename.to)
-        .flatMap((group) => group.pairs);
+    const renamedPairs = collectPairs({
+        states,
+        isAccepted: isQualified,
+    });
+    const pairs = selectPairsOf({
+        pairs: renamedPairs,
+        rename,
+    });
     const mixedLineCount = countMixedLines({
         states,
-        pairs,
+        pairs: renamedPairs,
         rename,
     });
     const stagedPaths = stageRename({
@@ -502,24 +555,34 @@ function commitRename({
 }
 
 /**
- * Commits identifier renames, one commit per rename, for lines whose only change is one identifier
- * swapped for another.
+ * Commits identifier renames, one commit per rename, for lines whose only change is identifiers
+ * swapped for others.
  *
  * Within every hunk of every changed tracked file, each removed line is compared token by token
- * with each added line. When the two differ only in identifier tokens and every differing pair is
- * the same `old -> new`, that pair of lines is a rename candidate. A rename qualifies when `old`
- * appears nowhere as an identifier in the new content of any changed file (comments and strings do
- * not count) outside its own `export` declaration and `export {...}` statements, and `new` appeared
- * nowhere, in the review base, in a changed file or in a file a changed file imports, so it is a
- * complete rename of one thing rather than a swap to some other identifier already reachable there
- * (another export of an imported module, or a sibling property of an imported object) or a second
- * variable being introduced. The old name's export may stay because a change can add the new name
- * beside it rather than replace it, moving every use over while the old export lives on for code
- * outside the change; any other surviving read of the old name still rejects the rename. Unrelated
- * files may still use either word for something of their own: the old word for a local variable
+ * with each added line. When the two differ only in identifier tokens, each distinct differing `old
+ * -> new` pair is a rename candidate. A rename qualifies when `old` appears nowhere as an
+ * identifier in the new content of any changed file (comments and strings do not count) outside its
+ * own `export` declaration and `export {...}` statements, member reads (`request.old`), and object
+ * keys (`{old: value}`), and `new` appeared nowhere, in the review base, in a changed file or in a
+ * file a changed file imports, so it is a complete rename of one thing rather than a swap to some
+ * other identifier already reachable there (another export of an imported module, or a sibling
+ * property of an imported object) or a second variable being introduced. The old name's export may
+ * stay because a change can add the new name beside it rather than replace it, moving every use
+ * over while the old export lives on for code outside the change. Member reads and object keys may
+ * stay because they name a property of some other object, such as an API request field that keeps
+ * the old name; any other surviving read of the old name still rejects the rename. Unrelated files
+ * may still use either word for something of their own: the old word for a local variable
  * elsewhere, and the new word for a property of some other element's state, which is why the base
- * check follows the changed files' own imports rather than the whole tree. A line that renamed the
- * identifier and changed something else stays for review; the commit body counts those.
+ * check follows the changed files' own imports rather than the whole tree.
+ *
+ * A line pair is committed when every swap on it is a qualified rename. One line can carry several
+ * (a variable and its type both renamed), so each rename's commit applies only its own swap, by
+ * token position, and the line reaches its new form across those commits. The same old word can go
+ * to two new names on one line, such as a variable and a renamed store accessor (`const shelf =
+ * await store.shelf` becoming `const rack = await store.bookcase`); each is its own rename and its
+ * own commit. Comments play no part: a reworded comment is never a rename, and a renamed line's
+ * comment is committed as it was. A line that renamed identifiers and changed something else stays
+ * for review; the commit body counts those.
  *
  * The commit also carries one `// REVIEW NOTE: <new> was renamed from <old>.` line above the line
  * that introduces the new identifier: its declaration, the parameter that binds it, or the object
@@ -542,29 +605,57 @@ export const renamesRule: Rule = {
             states,
             reviewBase,
         });
-        collectRenames(states)
-            .filter(({rename}) => {
-                const isStillUsed = states.some((state) => {
-                    return usesIdentifier(
-                        withoutExportsOf(state.newLines, rename.from),
-                        rename.from,
-                    );
+        const qualified = removeDuplicates(
+            collectPairs({
+                states,
+                isAccepted() {
+                    return true;
+                },
+            }).flatMap(({renames}) => renames),
+            toRenameKey,
+        ).filter((rename) => {
+            const isStillUsed = states.some((state) => {
+                return usesIdentifier(withoutExportsOf(state.newLines, rename.from), rename.from);
+            });
+            return (
+                !isStillUsed &&
+                !wordExistsAt({
+                    git,
+                    ref: reviewBase,
+                    word: rename.to,
+                    paths: reachablePaths,
+                })
+            );
+        });
+        function isQualified(renames: ReadonlyArray<Rename>) {
+            return renames.every((rename) => {
+                return includesRename({
+                    renames: qualified,
+                    rename,
                 });
-                return (
-                    !isStillUsed &&
-                    !wordExistsAt({
-                        git,
-                        ref: reviewBase,
-                        word: rename.to,
-                        paths: reachablePaths,
-                    })
-                );
+            });
+        }
+        const renamedPairs = collectPairs({
+            states,
+            isAccepted: isQualified,
+        });
+        qualified
+            .map((rename) => {
+                return {
+                    rename,
+                    pairCount: selectPairsOf({
+                        pairs: renamedPairs,
+                        rename,
+                    }).length,
+                };
             })
-            .toSorted((left, right) => right.pairs.length - left.pairs.length)
+            .filter(({pairCount}) => pairCount > 0)
+            .toSorted((left, right) => right.pairCount - left.pairCount)
             .forEach(({rename}) => {
                 commitRename({
                     git,
                     rename,
+                    isQualified,
                     excludePathspecs,
                 });
             });

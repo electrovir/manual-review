@@ -954,4 +954,294 @@ export function shelfCount(shelves: ShelfListResponse): number {
             repo.cleanup();
         }
     });
+
+    it('commits a line carrying several renames, one rename per commit, including one old word going to two new names', async () => {
+        const shelfAccessBefore = `import {type Shelf} from './models.js';
+
+export async function loadShelf(shelfId: Shelf['id'], store: Store) {
+    const shelf = await store.shelf.get(shelfId);
+    return shelf.books;
+}
+`;
+        const {repo, reviewBase} = createRepoWithBase({
+            'src/models.ts': 'export type Shelf = {\n    id: string;\n};\n',
+            'src/shelf-access.ts': shelfAccessBefore,
+        });
+        try {
+            repo.write({
+                'src/models.ts': 'export type Bookcase = {\n    id: string;\n};\n',
+                'src/shelf-access.ts': shelfAccessBefore
+                    .replaceAll('shelfId', 'rackId')
+                    .replaceAll('Shelf[', 'Bookcase[')
+                    .replace('type Shelf', 'type Bookcase')
+                    .replace('store.shelf', 'store.bookcase')
+                    .replaceAll('shelf.', 'rack.')
+                    .replace('const shelf', 'const rack'),
+            });
+            const before = repo.snapshotWorkingTree();
+
+            await runRenames({
+                repo,
+                reviewBase,
+            });
+
+            assert.deepEquals(
+                {
+                    log: repo.log(),
+                    workingTree: repo.snapshotWorkingTree(),
+                    staged: repo.stagedFiles(),
+                    rackCommit: repo.commitLines('HEAD~2', 'src/shelf-access.ts'),
+                    leftover: readChangedLines(repo),
+                },
+                {
+                    log: [
+                        'Rename shelf to bookcase',
+                        'Rename shelfId to rackId',
+                        'Rename shelf to rack',
+                        'Rename Shelf to Bookcase',
+                        'base',
+                    ],
+                    workingTree: before,
+                    staged: [],
+                    rackCommit: {
+                        added: [
+                            '    // REVIEW NOTE: rack was renamed from shelf.',
+                            '    const rack = await store.shelf.get(shelfId);',
+                            '    return rack.books;',
+                        ],
+                        removed: [
+                            '    const shelf = await store.shelf.get(shelfId);',
+                            '    return shelf.books;',
+                        ],
+                    },
+                    leftover: [
+                        '-// REVIEW NOTE: Bookcase was renamed from Shelf.',
+                        '-// REVIEW NOTE: rackId was renamed from shelfId.',
+                        '-    // REVIEW NOTE: rack was renamed from shelf.',
+                    ],
+                },
+            );
+        } finally {
+            repo.cleanup();
+        }
+    });
+
+    it('commits a rename whose old name survives in changed files only as a member read or an object key', async () => {
+        const loadShelfBefore = `export function loadShelf({
+    shelfId,
+}: Readonly<{
+    shelfId: string;
+}>) {
+    return findShelf(shelfId);
+}
+`;
+        const {repo, reviewBase} = createRepoWithBase({
+            'src/load-shelf.ts': loadShelfBefore,
+            'src/move.endpoint.ts':
+                'export function move(requestData: MoveRequest) {\n    return loadShelf({\n        shelfId: requestData.shelfId,\n    });\n}\n',
+            'src/move-request.ts':
+                "export type MoveRequest = {shelfId: string};\nexport const moveShape = defineShape({\n    shelfId: '',\n});\nexport const moveDefaults = {shelfId: ''};\n",
+        });
+        try {
+            repo.write({
+                'src/load-shelf.ts': loadShelfBefore.replaceAll('shelfId', 'rackId'),
+                'src/move.endpoint.ts':
+                    'export function move(requestData: MoveRequest) {\n    return loadShelf({\n        rackId: requestData.shelfId,\n    });\n}\n',
+                'src/move-request.ts':
+                    "export type MoveRequest = {note: string; shelfId: string};\nexport const moveShape = defineShape({\n    shelfId: '',\n    note: '',\n});\nexport const moveDefaults = {note: '', shelfId: ''};\n",
+            });
+
+            await runRenames({
+                repo,
+                reviewBase,
+            });
+
+            assert.deepEquals(
+                {
+                    log: repo.log(),
+                    endpointCommit: repo.commitLines('HEAD', 'src/move.endpoint.ts'),
+                    leftover: readChangedLines(repo),
+                },
+                {
+                    log: [
+                        'Rename shelfId to rackId',
+                        'base',
+                    ],
+                    endpointCommit: {
+                        added: [
+                            '        rackId: requestData.shelfId,',
+                        ],
+                        removed: [
+                            '        shelfId: requestData.shelfId,',
+                        ],
+                    },
+                    leftover: [
+                        '-    // REVIEW NOTE: rackId was renamed from shelfId.',
+                        '-export type MoveRequest = {shelfId: string};',
+                        '+export type MoveRequest = {note: string; shelfId: string};',
+                        "+    note: '',",
+                        "-export const moveDefaults = {shelfId: ''};",
+                        "+export const moveDefaults = {note: '', shelfId: ''};",
+                    ],
+                },
+            );
+        } finally {
+            repo.cleanup();
+        }
+    });
+
+    it('commits each of two renames of one old word on separate lines without counting the other as left for review', async () => {
+        const {repo, reviewBase} = createRepoWithBase({
+            'src/pins.ts': 'const pin = makeMarker();\ndb.pin.find();\n',
+        });
+        try {
+            repo.write({
+                'src/pins.ts': 'const bookmark = makeMarker();\ndb.marker.find();\n',
+            });
+
+            await runRenames({
+                repo,
+                reviewBase,
+            });
+
+            assert.deepEquals(
+                {
+                    log: repo.log(),
+                    bodies: [
+                        readCommitBody(repo, 'HEAD~1'),
+                        readCommitBody(repo),
+                    ],
+                },
+                {
+                    log: [
+                        'Rename pin to marker',
+                        'Rename pin to bookmark',
+                        'base',
+                    ],
+                    bodies: [
+                        '1 line across 1 file.',
+                        '1 line across 1 file. Every line here only reads marker; where it is declared is not part of this commit.',
+                    ],
+                },
+            );
+        } finally {
+            repo.cleanup();
+        }
+    });
+
+    it('does not read a reworded comment as renames', async () => {
+        const {repo, reviewBase} = createRepoWithBase({
+            'src/shelf.ts':
+                '/**\n * Loads every shelf nightly.\n */\nexport const shelfValue = 1; // one shelf\n',
+        });
+        try {
+            repo.write({
+                'src/shelf.ts':
+                    '/**\n * Fetches each bookcase hourly.\n */\nexport const rackValue = 1; // one rack\n',
+            });
+
+            await runRenames({
+                repo,
+                reviewBase,
+            });
+
+            assert.deepEquals(
+                {
+                    log: repo.log(),
+                    leftover: readChangedLines(repo),
+                },
+                {
+                    log: [
+                        'Rename shelfValue to rackValue',
+                        'base',
+                    ],
+                    leftover: [
+                        '- * Loads every shelf nightly.',
+                        '+ * Fetches each bookcase hourly.',
+                        '-// REVIEW NOTE: rackValue was renamed from shelfValue.',
+                        '-export const rackValue = 1; // one shelf',
+                        '+export const rackValue = 1; // one rack',
+                    ],
+                },
+            );
+        } finally {
+            repo.cleanup();
+        }
+    });
+
+    it('pairs a removed line with the added line it is one rename away from over a same-shape line differing in several names', async () => {
+        const {repo, reviewBase} = createRepoWithBase({
+            'src/loans.ts': 'const total = countBooks(shelf);\nconst loanId = getId(loan);\n',
+        });
+        try {
+            repo.write({
+                'src/loans.ts': 'const loanKey = getId(loan);\n',
+            });
+
+            await runRenames({
+                repo,
+                reviewBase,
+            });
+
+            assert.deepEquals(
+                {
+                    log: repo.log(),
+                    leftover: readChangedLines(repo),
+                },
+                {
+                    log: [
+                        'Rename loanId to loanKey',
+                        'base',
+                    ],
+                    leftover: [
+                        '-const total = countBooks(shelf);',
+                        '-// REVIEW NOTE: loanKey was renamed from loanId.',
+                    ],
+                },
+            );
+        } finally {
+            repo.cleanup();
+        }
+    });
+
+    it('leaves a line with several renames for review when one of them swaps to an identifier that already exists', async () => {
+        const {repo, reviewBase} = createRepoWithBase({
+            'src/report.ts':
+                "const title = 'Shelf';\nconst count = 1;\nconst label = title;\nreport(count, label);\n",
+        });
+        try {
+            repo.write({
+                'src/report.ts':
+                    "const title = 'Shelf';\nconst total = 1;\nreport(total, title);\n",
+            });
+
+            await runRenames({
+                repo,
+                reviewBase,
+            });
+
+            assert.deepEquals(
+                {
+                    log: repo.log(),
+                    body: readCommitBody(repo),
+                    leftover: readChangedLines(repo),
+                },
+                {
+                    log: [
+                        'Rename count to total',
+                        'base',
+                    ],
+                    body: '1 line across 1 file. 1 other line mentioning count also changed shape and is left for review.',
+                    leftover: [
+                        '-// REVIEW NOTE: total was renamed from count.',
+                        '-const label = title;',
+                        '-report(count, label);',
+                        '+report(total, title);',
+                    ],
+                },
+            );
+        } finally {
+            repo.cleanup();
+        }
+    });
 });
